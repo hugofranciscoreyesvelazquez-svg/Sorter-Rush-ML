@@ -690,9 +690,13 @@
     import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // CONEXIÓN GLOBAL PARA GITHUB PAGES (GOOGLE SHEETS WEB APP)
-    // Pega entre las comillas la URL "/exec" de tu Google Apps Script:
+    // CONEXIÓN GLOBAL PARA GITHUB PAGES (SIN APPS SCRIPT - SUPABASE CON GITHUB)
+    // Pega aquí tu Project URL y tu Publishable / Anon Key de Supabase:
     // =========================================================================
+    const SUPABASE_URL = '';
+    const SUPABASE_ANON_KEY = '';
+
+    // (Opcional alternativo si algún día usas Google Sheets personal)
     const GOOGLE_SHEETS_API_URL = '';
 
     // =========================================================================
@@ -1843,6 +1847,14 @@
     let auth = null;
     let currentUser = null;
 
+    function hasSupabaseConfig() {
+      return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+    }
+
+    function cleanSupabaseBaseUrl() {
+      return SUPABASE_URL.trim().replace(/\/+$/, '');
+    }
+
     function setSyncBadge(text, ok = true) {
       const badge = document.getElementById('cloudSyncBadge');
       if (!badge) return;
@@ -1854,7 +1866,7 @@
 
     function normalizeAndSortLeaderboard(rawItems) {
       const normalized = (Array.isArray(rawItems) ? rawItems : []).map((item, idx) => ({
-        id: item.id || `${item.ldap || 'rep'}-${item.score || 0}-${idx}`,
+        id: String(item.id || `${item.ldap || 'rep'}-${item.score || 0}-${idx}`),
         ldap: String(item.ldap || 'Anónimo').slice(0, 20),
         shift: String(item.shift || 'TM').slice(0, 4),
         score: Number(item.score || 0),
@@ -1868,6 +1880,28 @@
         updateHud();
       }
       renderLeaderboards();
+    }
+
+    async function fetchSupabaseLeaderboard() {
+      if (!hasSupabaseConfig()) return;
+      try {
+        setSyncBadge('🔄 Sincronizando...', true);
+        const url = `${cleanSupabaseBaseUrl()}/rest/v1/sorter_ranking?select=*&order=score.desc&limit=50`;
+        const res = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY.trim(),
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY.trim()}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        normalizeAndSortLeaderboard(rows);
+        setSyncBadge('🟢 Ranking Global en Vivo', true);
+      } catch (err) {
+        console.error('Error al leer Supabase:', err);
+        setSyncBadge('⚠️ Revisa tabla/keys Supabase', false);
+      }
     }
 
     async function fetchSheetsLeaderboard() {
@@ -1886,14 +1920,21 @@
     }
 
     async function initCloudLeaderboard() {
-      // Prioridad 1: Si configuraste Google Sheets Web App URL (ideal para GitHub Pages + Meli)
+      // Prioridad 1: Supabase (Sin Apps Script - entras con tu misma cuenta de GitHub)
+      if (hasSupabaseConfig()) {
+        await fetchSupabaseLeaderboard();
+        setInterval(fetchSupabaseLeaderboard, 15000);
+        return;
+      }
+
+      // Prioridad 2: Google Sheets Web App URL (opcional)
       if (GOOGLE_SHEETS_API_URL) {
         await fetchSheetsLeaderboard();
         setInterval(fetchSheetsLeaderboard, 20000);
         return;
       }
 
-      // Prioridad 2: Nube integrada en tiempo real
+      // Prioridad 3: Nube integrada en tiempo real
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         try {
           const firebaseConfig = JSON.parse(__firebase_config);
@@ -1937,7 +1978,7 @@
         }
       }
 
-      setSyncBadge('⚙️ Falta URL Global (ver guía)', false);
+      setSyncBadge('⚙️ Conecta Supabase (ver guía)', false);
     }
 
     function loadLeaderboard() {
@@ -1975,7 +2016,30 @@
       };
 
       try {
-        if (GOOGLE_SHEETS_API_URL) {
+        if (hasSupabaseConfig()) {
+          const res = await fetch(`${cleanSupabaseBaseUrl()}/rest/v1/sorter_ranking`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_ANON_KEY.trim(),
+              'Authorization': `Bearer ${SUPABASE_ANON_KEY.trim()}`,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify({
+              ldap: entry.ldap,
+              shift: entry.shift,
+              score: entry.score,
+              util: entry.util,
+              date: entry.date
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const inserted = await res.json();
+          if (Array.isArray(inserted) && inserted[0] && inserted[0].id) {
+            entry.id = String(inserted[0].id);
+          }
+          await fetchSupabaseLeaderboard();
+        } else if (GOOGLE_SHEETS_API_URL) {
           // text/plain evita bloqueo CORS preflight en Google Apps Script desde cualquier celular o PC
           await fetch(GOOGLE_SHEETS_API_URL, {
             method: 'POST',
@@ -3597,7 +3661,9 @@
       document.getElementById('rankingOverlay').classList.add('hidden');
     });
     document.getElementById('refreshRankingBtn').addEventListener('click', () => {
-      if (GOOGLE_SHEETS_API_URL) {
+      if (hasSupabaseConfig()) {
+        fetchSupabaseLeaderboard();
+      } else if (GOOGLE_SHEETS_API_URL) {
         fetchSheetsLeaderboard();
       } else {
         renderLeaderboards();
