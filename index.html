@@ -1,0 +1,3036 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sorter Rush · Mercado Libre (64-bit)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --meli-yellow: #ffe600;
+      --meli-blue: #2d3277;
+      --bg-dark: #090d16;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #172033 0%, #090d16 70%);
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .pixel-font { font-family: 'Press Start 2P', monospace; }
+    .game-canvas {
+      width: 100%;
+      aspect-ratio: 800 / 360;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      background: #090f1d;
+    }
+    .panel-wood {
+      background: linear-gradient(180deg, #5c3a21 0%, #3d2414 100%);
+      border: 2px solid #1e120a;
+      box-shadow: inset 0 2px 0 #8a5a36, 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .btn-action {
+      transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-action:active:not(:disabled) {
+      transform: translateY(3px) scale(0.985);
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen p-2 sm:p-4 gap-2 sm:gap-3">
+
+  <!-- Encabezado superior compacto -->
+  <header class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 shadow-xl">
+    <div class="flex items-center gap-3">
+      <div class="bg-[#ffe600] text-[#2d3277] font-black text-xs sm:text-sm px-2.5 py-1 rounded-lg tracking-tight shadow">
+        ML
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">
+          Sorter Rush <span class="text-[#ffe600] font-semibold text-xs">64-bit</span>
+        </h1>
+        <div id="shiftClockBar" class="text-[11px] text-slate-300 font-medium flex flex-wrap items-center gap-2">
+          <span id="shiftBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-[#ffe600] font-bold">TM</span>
+          <span id="clockDisplay">06:00</span>
+          <span class="text-slate-500">•</span>
+          <span id="cptStatus" class="text-emerald-300 font-semibold">Próx CPT 08:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <div id="shiftCountdownBadge" class="inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-700 shadow-inner min-w-[148px]">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400">🕒 Reloj Turno</span>
+          <span id="shiftEndTarget" class="text-[10px] font-bold text-slate-400">Fin 15:10</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-1.5 mt-0.5">
+          <span id="shiftVirtualClock" class="pixel-font text-xs sm:text-sm text-[#ffe600]">06:00</span>
+          <span id="shiftStartEndRange" class="text-[10px] font-semibold text-slate-400">/ 15:10</span>
+        </div>
+        <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-1">
+          <div id="shiftProgressBar" class="h-full bg-[#ffe600] transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+      <span id="speedBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">
+        Velocidad 1.0x
+      </span>
+      <span id="comboBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300">
+        x1
+      </span>
+      <button id="soundBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-100">
+        🔊 Sonido
+      </button>
+    </div>
+  </header>
+
+  <!-- Barra principal de HUD: Vidas, Productividad y Pausa -->
+  <section class="w-full max-w-6xl grid grid-cols-3 gap-2 sm:gap-3">
+    <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-between shadow">
+      <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400">Vidas</span>
+      <div id="livesDisplay" class="text-base sm:text-xl tracking-wider">❤️❤️❤️</div>
+    </div>
+
+    <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-between shadow">
+      <div class="flex items-center gap-2">
+        <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400">Productividad</span>
+        <span id="multPill" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400 text-sky-300 text-[10px] font-black animate-pulse">
+          x2 · 30s
+        </span>
+      </div>
+      <span id="scoreDisplay" class="pixel-font text-sm sm:text-lg text-[#ffe600]">0</span>
+    </div>
+
+    <button id="pauseBtn" type="button" class="btn-action bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm text-white shadow">
+      <span id="pauseIcon">⏸</span>
+      <span id="pauseLabel">PAUSA</span>
+    </button>
+  </section>
+
+  <!-- Escenario principal del juego -->
+  <main class="relative w-full max-w-6xl rounded-2xl overflow-hidden border-2 border-slate-700/90 shadow-2xl bg-[#090f1d]">
+    <canvas id="gameCanvas" class="game-canvas" width="960" height="432"></canvas>
+
+    <!-- Overlay de Inicio -->
+    <div id="startOverlay" class="absolute inset-0 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div class="w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#ffe600]">Mercado Libre · Shipping</p>
+            <h2 class="text-xl sm:text-2xl font-black text-white">Sorter Rush</h2>
+          </div>
+          <div class="flex items-center gap-2 text-right text-xs text-slate-400">
+            <div class="bg-slate-950/80 border border-slate-800 px-2.5 py-1.5 rounded-xl">
+              Récord: <span id="bestMenuDisplay" class="text-[#ffe600] font-bold">0</span>
+            </div>
+            <button id="openRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-white flex items-center gap-1.5">
+              <span>🏆</span>
+              <span>Ranking</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-shift="TM" class="shift-btn p-2.5 rounded-xl border-2 border-[#ffe600] bg-[#ffe600]/15 text-left transition">
+            <div class="font-black text-sm text-[#ffe600]">TM</div>
+            <div class="text-[11px] text-slate-200 font-semibold">06:00 - 15:10</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 08·12·13·15</div>
+          </button>
+          <button type="button" data-shift="TT" class="shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition">
+            <div class="font-black text-sm text-white">TT</div>
+            <div class="text-[11px] text-slate-200 font-semibold">12:40 - 21:40</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 13·15·17·21</div>
+          </button>
+          <button type="button" data-shift="TN" class="shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition">
+            <div class="font-black text-sm text-white">TN</div>
+            <div class="text-[11px] text-slate-200 font-semibold">21:40 - 06:00</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 01·03</div>
+          </button>
+        </div>
+
+        <div class="text-xs text-slate-300 bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <span><strong class="text-emerald-400">INYECTAR</strong> (Tecla <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">A</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">←</kbd>): Bolsas ML y autodespachables.</span>
+          <span><strong class="text-rose-400">RECHAZAR</strong> (Tecla <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">D</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">→</kbd>): No sorteables en rojo.</span>
+        </div>
+
+        <button id="startBtn" type="button" class="btn-action w-full py-3 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-[#111827] font-black text-sm sm:text-base tracking-wide shadow-lg">
+          INICIAR TURNO
+        </button>
+      </div>
+    </div>
+
+    <!-- Overlay de Pausa -->
+    <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center max-w-sm w-full shadow-2xl">
+        <h3 class="text-xl font-black text-white mb-2">Turno en Pausa</h3>
+        <p class="text-xs text-slate-400 mb-5">La banda y el reloj de CPT están detenidos.</p>
+        <div class="flex gap-2">
+          <button id="resumeBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-[#ffe600] text-slate-950 font-black text-sm">Continuar</button>
+          <button id="restartPauseBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-sm border border-slate-600">Reiniciar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay de Fin de Partida -->
+    <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div class="w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5 text-center">
+        <div class="flex items-center justify-between text-left">
+          <div>
+            <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Cierre de Operación</p>
+            <h3 id="endTitle" class="text-lg sm:text-xl font-black text-white">Turno Completado</h3>
+          </div>
+          <span id="endShiftTag" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-black text-[#ffe600]">TM</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">PRODUCTIVIDAD</div>
+            <div id="finalProd" class="pixel-font text-sm sm:text-base text-[#ffe600] mt-1.5">0</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">TARGET</div>
+            <div id="finalTarget" class="pixel-font text-sm sm:text-base text-cyan-300 mt-1.5">1,200</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">UTILIZACIÓN</div>
+            <div id="finalUtil" class="pixel-font text-sm sm:text-base text-emerald-400 mt-1.5">0%</div>
+          </div>
+        </div>
+
+        <!-- Registro de Puntuación por LDAP / Colaborador -->
+        <div class="bg-slate-950/85 border border-slate-800 rounded-xl p-3 text-left flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label for="ldapInput" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
+              Registrar Puntuación (LDAP / Nombre)
+            </label>
+            <span id="saveScoreMsg" class="text-[11px] font-bold text-emerald-400 hidden">✔ ¡Registrado en el Ranking!</span>
+          </div>
+          <form id="scoreForm" class="flex gap-2">
+            <input
+              id="ldapInput"
+              type="text"
+              maxlength="20"
+              autocomplete="off"
+              placeholder="Ej. juanperez / LDAP"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-[#ffe600] focus:outline-none text-xs sm:text-sm font-bold text-white placeholder-slate-500 select-text"
+            />
+            <button
+              id="saveScoreBtn"
+              type="submit"
+              class="btn-action px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black text-xs sm:text-sm whitespace-nowrap"
+            >
+              REGISTRAR
+            </button>
+          </form>
+
+          <!-- Mini Tabla Top Ranking -->
+          <div class="mt-1 border-t border-slate-800/90 pt-2">
+            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+              <span>🏆 Top Ranking del Sorter</span>
+              <span id="totalRecordsLabel" class="text-slate-500">0 registros</span>
+            </div>
+            <div id="endLeaderboardList" class="max-h-24 overflow-y-auto flex flex-col gap-1 pr-1 text-xs"></div>
+          </div>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button id="retryBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-slate-950 font-black text-xs sm:text-sm">
+            REINTENTAR
+          </button>
+          <button id="menuBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm border border-slate-600">
+            CAMBIAR TURNO
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overlay de Ranking Completo consultable desde el Menú -->
+    <div id="rankingOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div class="w-full max-w-lg my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Trazabilidad Training</p>
+            <h3 class="text-lg sm:text-xl font-black text-white">🏆 Ranking Sorter Rush</h3>
+          </div>
+          <button id="closeRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">
+            Cerrar ✖
+          </button>
+        </div>
+
+        <div id="menuLeaderboardList" class="max-h-52 overflow-y-auto flex flex-col gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs"></div>
+
+        <div class="flex items-center justify-between gap-2">
+          <span id="copyRankingMsg" class="text-[11px] font-semibold text-emerald-400"></span>
+          <div class="flex gap-2">
+            <button id="copyRankingBtn" type="button" class="btn-action px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
+              📋 Copiar Tabla
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Controles táctiles / inferiores -->
+  <footer class="w-full max-w-6xl grid grid-cols-2 gap-3">
+    <button id="injectBtn" type="button" class="btn-action py-3.5 sm:py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base tracking-wide shadow-lg border-b-4 border-emerald-700 flex items-center justify-center gap-2">
+      <span>⬆ INYECTAR AL SORTER</span>
+      <span class="hidden sm:inline text-xs bg-emerald-950/20 px-2 py-0.5 rounded">[A / ←]</span>
+    </button>
+    <button id="rejectBtn" type="button" class="btn-action py-3.5 sm:py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm sm:text-base tracking-wide shadow-lg border-b-4 border-rose-900 flex items-center justify-center gap-2">
+      <span>✖ RECHAZAR NO SORTEABLE</span>
+      <span class="hidden sm:inline text-xs bg-black/25 px-2 py-0.5 rounded">[D / →]</span>
+    </button>
+  </footer>
+
+  <script>
+    'use strict';
+
+    // =========================================================================
+    // CONFIGURACIÓN DE TURNOS Y CPTs EXACTOS
+    // =========================================================================
+    const SHIFTS = {
+      TM: {
+        id: 'TM',
+        label: 'Turno Mañana',
+        startMin: 6 * 60,
+        endMin: 15 * 60 + 10,
+        cpts: [8 * 60, 12 * 60, 13 * 60, 15 * 60],
+        target: 1400
+      },
+      TT: {
+        id: 'TT',
+        label: 'Turno Tarde',
+        startMin: 12 * 60 + 40,
+        endMin: 21 * 60 + 40,
+        cpts: [13 * 60, 15 * 60, 17 * 60, 21 * 60],
+        target: 1550
+      },
+      TN: {
+        id: 'TN',
+        label: 'Turno Noche',
+        startMin: 21 * 60 + 40,
+        endMin: 30 * 60,
+        cpts: [25 * 60, 27 * 60],
+        target: 1250
+      }
+    };
+    const SHIFT_REAL_DURATION_SEC = 5 * 60; // Duración lógica fija de 5 minutos reales por turno (estilo FIFA)
+    const CPT_RUSH_REAL_SEC = 14; // Segundos reales de ráfaga intensa antes de cada corte CPT
+
+    function getShiftClockRate(sh) {
+      return (sh.endMin - sh.startMin) / SHIFT_REAL_DURATION_SEC;
+    }
+
+    // =========================================================================
+    // CATÁLOGO DE PRODUCTOS (NOMBRES LIMPIOS)
+    // =========================================================================
+    const PRODUCTS = [
+      { name: 'Tenis Deportivos', sortable: true, kind: 'bagYellow', points: 100 },
+      { name: 'Funda para Celular', sortable: true, kind: 'bagYellow', points: 90 },
+      { name: 'Sudadera Deportiva', sortable: true, kind: 'boxMeli', points: 110 },
+      { name: 'Termo Acero Inox', sortable: true, kind: 'bagBlack', points: 100 },
+      { name: 'Reflector Solar LED', sortable: true, kind: 'autoSolar', points: 130 },
+      { name: 'Extractor de Jugos', sortable: true, kind: 'autoOster', points: 140 },
+      { name: 'Set Herramientas 216p', sortable: true, kind: 'autoTools', points: 140 },
+      { name: 'Báscula Digital', sortable: true, kind: 'boxKraft', points: 110 },
+
+      { name: 'Pintura Vinílica', sortable: false, kind: 'paint', points: 150 },
+      { name: 'Aceite Automotriz', sortable: false, kind: 'oil', points: 150 },
+      { name: 'Bocina JBL', sortable: false, kind: 'jbl', points: 160 },
+      { name: 'Buffer de Auto', sortable: false, kind: 'buffer', points: 160 },
+      { name: 'Bocinas 6x9 Auto', sortable: false, kind: 'speakers', points: 150 },
+      { name: 'Imanes de Neodimio', sortable: false, kind: 'magBag', points: 150 }
+    ];
+
+    // =========================================================================
+    // MOTOR PIXEL-ART 16-BIT AUTÉNTICO (480x216 NATIVO -> 960x432 2X INTEGER)
+    // =========================================================================
+    const FB_W = 480;
+    const FB_H = 216;
+    const SCALE = 2;
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    const fb = document.createElement('canvas');
+    fb.width = FB_W;
+    fb.height = FB_H;
+    const g = fb.getContext('2d');
+    g.imageSmoothingEnabled = false;
+
+    let staticArchCanvas = null;
+
+    // Fuente bitmap 3x5 / 4x5 pura de 16-bit para rótulos del escenario
+    const PIXEL_FONT = {
+      'A': ['010','101','111','101','101'],
+      'B': ['110','101','110','101','110'],
+      'C': ['011','100','100','100','011'],
+      'D': ['110','101','101','101','110'],
+      'E': ['111','100','110','100','111'],
+      'F': ['111','100','110','100','100'],
+      'G': ['011','100','101','101','011'],
+      'H': ['101','101','111','101','101'],
+      'I': ['111','010','010','010','111'],
+      'L': ['100','100','100','100','111'],
+      'M': ['10001','11011','10101','10001','10001'],
+      'N': ['1001','1101','1011','1001','1001'],
+      'O': ['010','101','101','101','010'],
+      'P': ['110','101','110','100','100'],
+      'R': ['110','101','110','101','101'],
+      'S': ['011','100','010','001','110'],
+      'T': ['111','010','010','010','010'],
+      'U': ['101','101','101','101','010'],
+      'V': ['101','101','101','010','010'],
+      'X': ['101','101','010','101','101'],
+      '0': ['111','101','101','101','111'],
+      '1': ['010','110','010','010','111'],
+      '2': ['110','001','010','100','111'],
+      '3': ['110','001','010','001','110'],
+      '5': ['111','100','110','001','110'],
+      '6': ['011','100','110','101','010'],
+      '+': ['000','010','111','010','000'],
+      ' ': ['00','00','00','00','00']
+    };
+
+    function drawPixelText(c, text, x, y, color) {
+      let cx = Math.round(x);
+      const cy = Math.round(y);
+      c.fillStyle = color;
+      const upper = String(text).toUpperCase();
+      for (let i = 0; i < upper.length; i++) {
+        const glyph = PIXEL_FONT[upper[i]] || PIXEL_FONT[' '];
+        for (let r = 0; r < glyph.length; r++) {
+          const row = glyph[r];
+          for (let col = 0; col < row.length; col++) {
+            if (row[col] === '1') c.fillRect(cx + col, cy + r, 1, 1);
+          }
+        }
+        cx += glyph[0].length + 1;
+      }
+    }
+
+    function pxRect(c, x, y, w, h, color) {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function pxOutlineRect(c, x, y, w, h, fillCol, outCol = '#141820') {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      c.fillStyle = outCol;
+      c.fillRect(rx, ry, rw, rh);
+      if (rw > 2 && rh > 2) {
+        c.fillStyle = fillCol;
+        c.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+      }
+    }
+
+    // Línea pixel-perfect Bresenham (sin antialiasing borroso)
+    function pxLine(c, x0, y0, x1, y1, color, lw = 1) {
+      let ax = Math.round(x0);
+      let ay = Math.round(y0);
+      const bx = Math.round(x1);
+      const by = Math.round(y1);
+      const dx = Math.abs(bx - ax);
+      const dy = -Math.abs(by - ay);
+      const sx = ax < bx ? 1 : -1;
+      const sy = ay < by ? 1 : -1;
+      let err = dx + dy;
+      c.fillStyle = color;
+      const sz = Math.max(1, Math.round(lw));
+      while (true) {
+        c.fillRect(ax, ay, sz, sz);
+        if (ax === bx && ay === by) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; ax += sx; }
+        if (e2 <= dx) { err += dx; ay += sy; }
+      }
+    }
+
+    function pxDither(c, x, y, w, h, colA, colB, step = 1) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      for (let yy = ry; yy < ry + rh; yy += step) {
+        for (let xx = rx; xx < rx + rw; xx += step) {
+          const alt = ((Math.floor(xx / step) + Math.floor(yy / step)) & 1) === 0;
+          if (alt && colA) {
+            c.fillStyle = colA;
+            c.fillRect(xx, yy, step, step);
+          } else if (!alt && colB) {
+            c.fillStyle = colB;
+            c.fillRect(xx, yy, step, step);
+          }
+        }
+      }
+    }
+
+    function bevelPanel(c, x, y, w, h, base, hi, lo, rivets = false) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+      pxRect(c, rx, ry, rw, rh, '#141820');
+      if (rw <= 2 || rh <= 2) return;
+      pxRect(c, rx + 1, ry + 1, rw - 2, rh - 2, base);
+      pxRect(c, rx + 1, ry + 1, rw - 2, 1, hi);
+      pxRect(c, rx + 1, ry + 1, 1, rh - 2, hi);
+      pxRect(c, rx + 1, ry + rh - 2, rw - 2, 1, lo);
+      pxRect(c, rx + rw - 2, ry + 1, 1, rh - 2, lo);
+      if (rivets && rw >= 10 && rh >= 8) {
+        for (const rvx of [rx + 2, rx + rw - 3]) {
+          for (const rvy of [ry + 2, ry + rh - 3]) {
+            pxRect(c, rvx, rvy, 1, 1, '#94a3b8');
+          }
+        }
+      }
+    }
+
+    function pxPoly(c, pts, fillCol, strokeCol = null) {
+      c.beginPath();
+      c.moveTo(Math.round(pts[0][0]), Math.round(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) {
+        c.lineTo(Math.round(pts[i][0]), Math.round(pts[i][1]));
+      }
+      c.closePath();
+      if (fillCol) {
+        c.fillStyle = fillCol;
+        c.fill();
+      }
+      if (strokeCol) {
+        for (let i = 0; i < pts.length; i++) {
+          const p0 = pts[i];
+          const p1 = pts[(i + 1) % pts.length];
+          pxLine(c, p0[0], p0[1], p1[0], p1[1], strokeCol, 1);
+        }
+      }
+    }
+
+    function pxDisk(c, cx, cy, r, fillCol, outlineCol = null) {
+      const ix = Math.round(cx);
+      const iy = Math.round(cy);
+      const ir = Math.round(r);
+      for (let dy = -ir; dy <= ir; dy++) {
+        for (let dx = -ir; dx <= ir; dx++) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 <= ir * ir) {
+            if (outlineCol && d2 >= (ir - 1) * (ir - 1)) {
+              c.fillStyle = outlineCol;
+            } else {
+              c.fillStyle = fillCol;
+            }
+            c.fillRect(ix + dx, iy + dy, 1, 1);
+          }
+        }
+      }
+    }
+
+    function drawThermalLabel16(c, x, y, w, h) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      pxRect(c, rx, ry, w, h, '#f8fafc');
+      pxRect(c, rx, ry + h - 1, w, 1, '#cbd5e1');
+      if (w >= 6 && h >= 5) {
+        pxRect(c, rx + 1, ry + 1, w - 2, 1, '#141820');
+        for (let bx = rx + 1; bx < rx + w - 1; bx += 2) {
+          pxRect(c, bx, ry + 3, 1, Math.max(1, h - 4), '#334155');
+        }
+      }
+    }
+
+    // =========================================================================
+    // SPRITES 16-BIT DE PAQUETES Y PRODUCTOS (ESTILO PIXEL-ART CON CONTORNO)
+    // =========================================================================
+    function drawDetailedBag(c, x, y, w, h, styleKind) {
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      const rw = Math.round(w);
+      const rh = Math.round(h);
+
+      // Sombra pixelada sobre la banda o mesa
+      pxRect(c, rx + 1, ry + rh, rw - 1, 2, '#12161f');
+
+      if (styleKind === 'bagYellow' || styleKind === 'magBag') {
+        // Bolsa amarilla abullonada Mercado Libre en 16-bit con pliegues y etiqueta térmica
+        pxOutlineRect(c, rx + 1, ry + 2, rw - 2, rh - 2, '#f5d000', '#1c1917');
+        pxRect(c, rx, ry + 4, 1, rh - 6, '#1c1917');
+        pxRect(c, rx + rw - 1, ry + 4, 1, rh - 6, '#1c1917');
+        pxRect(c, rx + 1, ry + 4, 1, rh - 6, '#ffe600');
+        pxRect(c, rx + 2, ry + 3, rw - 4, rh - 5, '#ffe600');
+        // Brillo superior y sombra inferior de volumen
+        pxRect(c, rx + 3, ry + 3, Math.max(4, rw - 8), 2, '#fff799');
+        pxRect(c, rx + 2, ry + rh - 3, rw - 4, 2, '#ca8a04');
+        // Pliegues diagonales de polietileno
+        pxLine(c, rx + 3, ry + rh - 4, rx + 7, ry + rh - 6, '#b47800', 1);
+        if (rw >= 18) {
+          // Sello azul Meli + etiqueta blanca
+          pxRect(c, rx + 4, ry + Math.floor(rh * 0.48), 3, 3, '#2d3277');
+          pxRect(c, rx + 5, ry + Math.floor(rh * 0.48) + 1, 1, 1, '#ffe600');
+          drawThermalLabel16(c, rx + rw - 10, ry + 4, 7, Math.max(5, rh - 7));
+        } else {
+          pxRect(c, rx + rw - 6, ry + 4, 4, Math.max(3, rh - 7), '#ffffff');
+        }
+        if (styleKind === 'magBag') {
+          // Producto magnético dentro de bolsa amarilla (disco metálico + destellos rojos)
+          const mx = rx + Math.floor(rw * 0.42);
+          const my = ry + Math.floor(rh * 0.52);
+          pxDisk(c, mx, my, 3, '#64748b', '#141820');
+          pxRect(c, mx, my, 1, 1, '#f8fafc');
+          pxRect(c, mx - 5, my - 3, 2, 1, '#ef4444');
+          pxRect(c, mx - 5, my + 2, 2, 1, '#ef4444');
+        }
+        return;
+      }
+
+      if (styleKind === 'bagBlack') {
+        pxOutlineRect(c, rx + 1, ry + 2, rw - 2, rh - 2, '#273242', '#0f131a');
+        pxRect(c, rx + 2, ry + 3, rw - 5, 2, '#64748b');
+        pxRect(c, rx + 2, ry + rh - 3, rw - 4, 2, '#161d27');
+        if (rw >= 18) drawThermalLabel16(c, rx + rw - 10, ry + 4, 7, Math.max(5, rh - 7));
+        return;
+      }
+
+      if (styleKind === 'boxMeli' || styleKind === 'boxKraft') {
+        // Caja 3D isométrica en 16-bit con tapa, frente, lateral y cinta Meli
+        const topH = Math.max(4, Math.round(rh * 0.3));
+        const sideW = Math.max(4, Math.round(rw * 0.24));
+        const frontW = rw - sideW;
+        const cTop = styleKind === 'boxMeli' ? '#e7b97a' : '#dec296';
+        const cFront = styleKind === 'boxMeli' ? '#c99352' : '#bc9665';
+        const cSide = styleKind === 'boxMeli' ? '#936531' : '#8a683f';
+
+        pxPoly(c, [[rx + sideW, ry], [rx + rw - 1, ry], [rx + frontW, ry + topH], [rx, ry + topH]], cTop, '#23170d');
+        pxOutlineRect(c, rx, ry + topH, frontW + 1, rh - topH, cFront, '#23170d');
+        pxPoly(c, [[rx + frontW, ry + topH], [rx + rw - 1, ry], [rx + rw - 1, ry + rh - topH], [rx + frontW, ry + rh - 1]], cSide, '#23170d');
+        // Cinta amarilla Meli
+        pxLine(c, rx + Math.floor(sideW / 2), ry + Math.floor(topH / 2), rx + frontW + Math.floor(sideW / 2) - 1, ry + Math.floor(topH / 2), '#ffe600', 1);
+        pxRect(c, rx + Math.floor(frontW * 0.45), ry + topH + 1, 2, 3, '#ffe600');
+        if (rw >= 20) {
+          pxRect(c, rx + 3, ry + topH + 3, 6, 3, '#2d3277');
+          pxRect(c, rx + 4, ry + topH + 4, 4, 1, '#ffe600');
+          drawThermalLabel16(c, rx + frontW - 8, ry + topH + 2, 6, Math.max(5, rh - topH - 4));
+        }
+        return;
+      }
+
+      if (styleKind === 'autoSolar') {
+        pxOutlineRect(c, rx, ry + 2, rw - 3, rh - 2, '#0284c7', '#0a1929');
+        pxPoly(c, [[rx + 3, ry], [rx + rw - 1, ry], [rx + rw - 4, ry + 2], [rx, ry + 2]], '#38bdf8', '#0a1929');
+        pxPoly(c, [[rx + rw - 4, ry + 2], [rx + rw - 1, ry], [rx + rw - 1, ry + rh - 3], [rx + rw - 4, ry + rh - 1]], '#0369a1', '#0a1929');
+        pxOutlineRect(c, rx + 3, ry + 4, Math.max(7, Math.floor(rw * 0.36)), rh - 6, '#fef08a', '#0f172a');
+        if (rw >= 20) drawThermalLabel16(c, rx + rw - 12, ry + 4, 6, rh - 6);
+        return;
+      }
+
+      if (styleKind === 'autoOster') {
+        pxOutlineRect(c, rx, ry + 2, rw - 3, rh - 2, '#f1f5f9', '#141820');
+        pxRect(c, rx + 1, ry + 3, rw - 5, 3, '#dc2626');
+        pxPoly(c, [[rx + 3, ry], [rx + rw - 1, ry], [rx + rw - 4, ry + 2], [rx, ry + 2]], '#ef4444', '#141820');
+        pxPoly(c, [[rx + rw - 4, ry + 2], [rx + rw - 1, ry], [rx + rw - 1, ry + rh - 3], [rx + rw - 4, ry + rh - 1]], '#94a3b8', '#141820');
+        pxRect(c, rx + 4, ry + 7, 6, rh - 9, '#475569');
+        pxRect(c, rx + 5, ry + 8, 4, 3, '#bae6fd');
+        if (rw >= 20) drawThermalLabel16(c, rx + rw - 12, ry + 6, 6, rh - 8);
+        return;
+      }
+
+      if (styleKind === 'autoTools') {
+        pxOutlineRect(c, rx, ry + 2, rw - 2, rh - 2, '#ea580c', '#141820');
+        pxRect(c, rx + 2, ry + 5, rw - 6, rh - 7, '#1e293b');
+        pxRect(c, rx + Math.floor(rw * 0.32), ry, 8, 2, '#141820');
+        pxRect(c, rx + 4, ry + 2, 2, 2, '#cbd5e1');
+        pxRect(c, rx + rw - 8, ry + 2, 2, 2, '#cbd5e1');
+        pxRect(c, rx + 4, ry + 7, 7, 2, '#facc15');
+        if (rw >= 20) drawThermalLabel16(c, rx + rw - 11, ry + 5, 6, rh - 7);
+        return;
+      }
+
+      if (styleKind === 'paint') {
+        // Cubeta 19L de pintura vinílica con tapa blanca y asa metálica
+        const cx = rx + Math.floor(rw / 2);
+        pxOutlineRect(c, cx - 8, ry + 2, 16, rh - 2, '#dc2626', '#141820');
+        pxRect(c, cx - 6, ry + 3, 3, rh - 4, '#f87171');
+        pxRect(c, cx + 4, ry + 3, 3, rh - 4, '#991b1b');
+        pxOutlineRect(c, cx - 9, ry, 18, 3, '#f8fafc', '#141820');
+        pxRect(c, cx - 4, ry + 6, 8, 5, '#fef2f2');
+        pxLine(c, cx - 8, ry + 4, cx, ry + 9, '#cbd5e1', 1);
+        pxLine(c, cx + 8, ry + 4, cx, ry + 9, '#cbd5e1', 1);
+        return;
+      }
+
+      if (styleKind === 'oil') {
+        // Garrafa automotriz roja con asa, tapón amarillo y etiqueta
+        const gx = rx + 5;
+        pxOutlineRect(c, gx, ry + 3, 18, rh - 3, '#b91c1c', '#141820');
+        pxRect(c, gx + 2, ry, 5, 3, '#fde047');
+        pxRect(c, gx + 12, ry + 5, 4, 5, '#1e293b');
+        pxRect(c, gx + 2, ry + 6, 8, rh - 8, '#fde047');
+        pxRect(c, gx + 3, ry + 8, 6, 2, '#141820');
+        return;
+      }
+
+      if (styleKind === 'jbl') {
+        pxOutlineRect(c, rx, ry + 1, rw - 2, rh - 1, '#f8fafc', '#141820');
+        pxRect(c, rx + 1, ry + 2, 9, rh - 3, '#ea580c');
+        pxRect(c, rx + 3, ry + 5, 5, 5, '#ffffff');
+        pxOutlineRect(c, rx + 12, ry + 4, 11, rh - 6, '#1e293b', '#0f172a');
+        if (rw >= 22) drawThermalLabel16(c, rx + rw - 9, ry + 3, 5, rh - 5);
+        return;
+      }
+
+      if (styleKind === 'buffer' || styleKind === 'speakers') {
+        pxOutlineRect(c, rx + 1, ry + 1, rw - 2, rh - 1, '#1e293b', '#141820');
+        pxRect(c, rx + 2, ry + 2, rw - 4, 1, '#ef4444');
+        const cy = ry + Math.floor(rh * 0.55);
+        if (styleKind === 'buffer') {
+          pxDisk(c, rx + Math.floor(rw * 0.38), cy, 5, '#090d16', '#94a3b8');
+          pxDisk(c, rx + Math.floor(rw * 0.38), cy, 2, '#dc2626');
+        } else {
+          pxDisk(c, rx + 9, cy, 4, '#090d16', '#38bdf8');
+          pxRect(c, rx + 9, cy, 1, 1, '#f8fafc');
+          pxDisk(c, rx + 18, cy, 4, '#090d16', '#38bdf8');
+          pxRect(c, rx + 18, cy, 1, 1, '#f8fafc');
+        }
+        if (rw >= 22) drawThermalLabel16(c, rx + rw - 9, ry + 3, 5, rh - 5);
+      }
+    }
+
+    // =========================================================================
+    // ESCENOGRAFÍA ESTÁTICA 16-BIT FIEL A LAS FOTOS DEL SITE
+    // =========================================================================
+    function buildStaticArchitecture() {
+      const c = document.createElement('canvas');
+      c.width = FB_W;
+      c.height = FB_H;
+      const sc = c.getContext('2d');
+      sc.imageSmoothingEnabled = false;
+
+      // 1. TECHO INDUSTRIAL BLANCO CON LÁMINA EN PERSPECTIVA, CERCHAS Y SPRINKLERS
+      pxRect(sc, 0, 0, FB_W, 42, '#d8e0ea');
+      pxDither(sc, 0, 0, FB_W, 10, '#e5ebf2', '#d8e0ea', 1);
+      pxDither(sc, 0, 32, FB_W, 10, '#c6d0de', '#b5c1d1', 1);
+
+      // Nervaduras de cubierta blanca convergiendo al fondo de la nave (x=275, y=42)
+      for (let rx = -80; rx <= FB_W + 80; rx += 14) {
+        pxLine(sc, rx, 0, Math.round(275 + (rx - 275) * 0.46), 41, '#c5cfdd', 1);
+      }
+
+      // Vigas maestras longitudinales en perspectiva hacia las columnas
+      for (const gx of [89, 255, 429]) {
+        pxLine(sc, gx - 10, 0, gx, 41, '#f8fafc', 2);
+        pxLine(sc, gx - 8, 0, gx + 2, 41, '#94a3b8', 1);
+      }
+
+      // 3 Cerchas blancas reticulares Warren (como en fotos 2, 3 y 4)
+      const trussRows = [
+        { y: 3, h: 7, step: 16 },
+        { y: 16, h: 6, step: 13 },
+        { y: 28, h: 5, step: 10 }
+      ];
+      for (const tr of trussRows) {
+        pxRect(sc, 0, tr.y, FB_W, 2, '#f8fafc');
+        pxRect(sc, 0, tr.y + 2, FB_W, 1, '#94a3b8');
+        pxRect(sc, 0, tr.y + tr.h, FB_W, 1, '#f1f5f9');
+        pxRect(sc, 0, tr.y + tr.h + 1, FB_W, 1, '#7c8ba1');
+        for (let tx = 0; tx < FB_W; tx += tr.step) {
+          const half = Math.floor(tr.step / 2);
+          pxLine(sc, tx, tr.y + 2, tx + half, tr.y + tr.h, '#f8fafc', 1);
+          pxLine(sc, tx + half, tr.y + tr.h, tx + tr.step, tr.y + 2, '#9aa8bc', 1);
+        }
+      }
+
+      // Tubería roja contra incendio (sprinklers) bajo las cerchas
+      pxRect(sc, 0, 12, FB_W, 1, '#991b1b');
+      pxRect(sc, 0, 13, FB_W, 1, '#5c1111');
+      pxRect(sc, 0, 25, FB_W, 1, '#7f1d1d');
+      for (let sx = 18; sx < FB_W; sx += 32) {
+        pxRect(sc, sx, 11, 2, 3, '#3b0a0a');
+        pxRect(sc, sx, 14, 1, 2, '#d97706');
+      }
+
+      // Hileras de luminarias LED circulares cálidas con halo dithered de 16-bit
+      const lampRows = [
+        { y: 9, step: 48, off: 22, r: 3 },
+        { y: 22, step: 36, off: 14, r: 2 },
+        { y: 34, step: 28, off: 10, r: 2 }
+      ];
+      for (const lr of lampRows) {
+        for (let lx = lr.off; lx < FB_W; lx += lr.step) {
+          pxDither(sc, lx - lr.r * 2, lr.y - lr.r, lr.r * 4 + 1, lr.r * 2 + 2, '#fef9c3', null, 1);
+          pxRect(sc, lx - 2, lr.y - lr.r - 1, 4, 1, '#475569');
+          pxDisk(sc, lx, lr.y, lr.r, '#ffffff', '#fde047');
+        }
+      }
+
+      // 2. FONDO BASE DEL MEZZANINE
+      pxRect(sc, 0, 41, FB_W, 68, '#162032');
+
+      // 3. PISO DE REJILLA METÁLICA GALVANIZADA EN PERSPECTIVA (REJILLA IRVING)
+      pxRect(sc, 0, 109, FB_W, 107, '#1c2432');
+      pxDither(sc, 0, 109, FB_W, 16, '#151c27', '#1c2432', 1);
+
+      // Soleras horizontales galvanizadas con separación progresiva hacia primer plano
+      let gy = 111;
+      let gStep = 2;
+      while (gy < FB_H) {
+        const iy = Math.round(gy);
+        pxRect(sc, 0, iy, FB_W, 1, iy > 160 ? '#78879b' : '#59677a');
+        if (iy > 132) {
+          pxRect(sc, 0, iy + 1, FB_W, 1, '#10151e');
+        }
+        gy += gStep;
+        if (iy > 130) gStep = 3;
+        if (iy > 162) gStep = 4;
+        if (iy > 190) gStep = 5;
+      }
+
+      // Barras transversales de la rejilla convergiendo al punto de fuga
+      for (let bx = -180; bx <= FB_W + 180; bx += 11) {
+        const topX = Math.round(265 + (bx - 265) * 0.28);
+        pxLine(sc, topX, 110, bx, FB_H, '#3f4c5e', 1);
+      }
+
+      // Vigas oscuras bajo la rejilla visibles sutilmente
+      pxRect(sc, 0, 146, FB_W, 1, '#0e131b');
+      pxRect(sc, 0, 184, FB_W, 2, '#0e131b');
+
+      // 4. TAPETE ANTIFATIGA CON BORDE AMARILLO DE SEGURIDAD (FOTO 1)
+      pxPoly(sc, [[66, 186], [134, 186], [144, 215], [54, 215]], '#eab308', '#141820');
+      pxPoly(sc, [[71, 189], [129, 189], [137, 213], [61, 213]], '#1e242d', null);
+      pxDither(sc, 68, 192, 62, 18, '#262e3a', null, 2);
+
+      staticArchCanvas = c;
+    }
+
+    // =========================================================================
+    // PERSONAJE PRINCIPAL 16-BIT (ESTILO STARDEW VALLEY / SNES)
+    // =========================================================================
+    function drawPixelOperator(c, baseX, baseY) {
+      const bob = Math.round(Math.sin(performance.now() * 0.0045) * 0.6);
+      const actShift = state.opActionTimer > 0 ? (state.opActionDir > 0 ? 2 : -2) : 0;
+      const x = Math.round(baseX + actShift);
+      const y = Math.round(baseY + bob);
+
+      // Sombra bajo las botas sobre el tapete ergonómico
+      pxRect(c, baseX - 1, baseY + 56, 22, 3, '#10141c');
+
+      // Botas de seguridad negras con suela gris y brillo en casquillo
+      pxOutlineRect(c, x + 2, baseY + 51, 7, 6, '#1e242d', '#0b0e14');
+      pxRect(c, x + 3, baseY + 52, 3, 1, '#64748b');
+      pxOutlineRect(c, x + 11, baseY + 51, 7, 6, '#1e242d', '#0b0e14');
+      pxRect(c, x + 13, baseY + 52, 3, 1, '#64748b');
+
+      // Jeans azul índigo 16-bit con luces y costuras
+      pxOutlineRect(c, x + 2, y + 33, 8, 19, '#1e3a5f', '#0f172a');
+      pxRect(c, x + 4, y + 35, 2, 15, '#2e5588');
+      pxOutlineRect(c, x + 10, y + 33, 8, 19, '#18304f', '#0f172a');
+      pxRect(c, x + 12, y + 35, 2, 15, '#254773');
+      // Cinturón con hebilla
+      pxRect(c, x + 3, y + 32, 14, 2, '#141820');
+      pxRect(c, x + 9, y + 32, 2, 2, '#cbd5e1');
+
+      // Polo amarilla oficial de Mercado Libre con cuello azul, lanyard y gafete
+      pxOutlineRect(c, x + 1, y + 13, 18, 20, '#ffe600', '#18181b');
+      pxRect(c, x + 2, y + 14, 4, 17, '#fff59d'); // luz izquierda
+      pxRect(c, x + 14, y + 14, 4, 18, '#d99b00'); // sombra derecha
+      // Cuello polo azul marino
+      pxRect(c, x + 6, y + 13, 3, 3, '#2d3277');
+      pxRect(c, x + 11, y + 13, 3, 3, '#2d3277');
+      // Lanyard azul y gafete blanco
+      pxLine(c, x + 7, y + 15, x + 9, y + 22, '#2d3277', 1);
+      pxLine(c, x + 13, y + 15, x + 11, y + 22, '#2d3277', 1);
+      pxOutlineRect(c, x + 8, y + 22, 5, 6, '#f8fafc', '#1e293b');
+      pxRect(c, x + 9, y + 24, 3, 2, '#38bdf8');
+
+      // Brazos articulados (animan al inyectar o rechazar paquete)
+      const armLift = state.opActionTimer > 0 ? -3 : 0;
+      // Manga y brazo izquierdo
+      pxOutlineRect(c, x - 3, y + 14, 5, 8, '#f5d000', '#18181b');
+      pxOutlineRect(c, x - 3, y + 21 + armLift, 4, 8, '#e5a973', '#23170d');
+      // Manga y brazo derecho extendido hacia la banda
+      pxOutlineRect(c, x + 18, y + 14, 5, 8, '#d99b00', '#18181b');
+      pxOutlineRect(c, x + 19, y + 21 + armLift, 5, 8, '#d8965c', '#23170d');
+
+      // Cabeza estilo RPG 16-bit (rostro expresivo, sombreado cálido y cabello con volumen)
+      pxRect(c, x + 8, y + 10, 4, 4, '#d08e54');
+      pxOutlineRect(c, x + 3, y - 3, 14, 14, '#f2be8c', '#1e1612');
+      pxRect(c, x + 13, y - 2, 3, 12, '#dfa06a'); // mejilla sombreada
+      pxRect(c, x + 2, y + 2, 1, 4, '#dfa06a'); // oreja izq
+      pxRect(c, x + 17, y + 2, 1, 4, '#c7854e'); // oreja der
+
+      // Ojos estilo Stardew con pupila oscura y brillo blanco
+      pxRect(c, x + 6, y + 2, 2, 3, '#141820');
+      pxRect(c, x + 6, y + 2, 1, 1, '#ffffff');
+      pxRect(c, x + 12, y + 2, 2, 3, '#141820');
+      pxRect(c, x + 12, y + 2, 1, 1, '#ffffff');
+      // Cejas y sonrisa cálida
+      pxRect(c, x + 6, y, 2, 1, '#291d18');
+      pxRect(c, x + 12, y, 2, 1, '#291d18');
+      pxRect(c, x + 8, y + 7, 4, 1, '#9a5833');
+
+      // Cabello negro con volumen 16-bit y brillos azul-grisáceos
+      pxOutlineRect(c, x + 2, y - 7, 16, 6, '#181c24', '#090b10');
+      pxRect(c, x + 2, y - 2, 3, 4, '#181c24');
+      pxRect(c, x + 15, y - 2, 3, 4, '#181c24');
+      pxRect(c, x + 5, y - 5, 6, 2, '#3b4559');
+    }
+
+    // =========================================================================
+    // CAMEO 16-BIT: COMPAÑERO DE ACTIVO FIJO / AT CON GLOBO DE TEXTO
+    // =========================================================================
+    const AT_GUY_PHRASES = ['Cuiden el AT', 'Cuiden el activo Fijo'];
+
+    function drawAtGuy(c) {
+      const guy = state.atGuy;
+      if (!guy || !guy.active) return;
+
+      const moving = guy.pause <= 0 && state.phase !== 'paused';
+      const stepPhase = moving ? Math.floor(guy.walkTime * 7) % 4 : 0;
+      const stride = stepPhase === 1 ? 2 : (stepPhase === 3 ? -2 : 0);
+      const bob = moving && (stepPhase === 1 || stepPhase === 3) ? -1 : 0;
+
+      const x = Math.round(guy.x);
+      const baseY = 156;
+      const y = baseY + bob;
+
+      // Sombra en el piso de rejilla
+      pxRect(c, x - 1, baseY + 55, 24, 3, '#0b0f17');
+
+      // Tenis / zapatos oscuros con paso animado
+      pxOutlineRect(c, x + 2 + stride, baseY + 50, 8, 6, '#181c24', '#090b10');
+      pxRect(c, x + 3 + stride, baseY + 54, 6, 1, '#cbd5e1');
+      pxOutlineRect(c, x + 12 - stride, baseY + 50, 8, 6, '#181c24', '#090b10');
+      pxRect(c, x + 13 - stride, baseY + 54, 6, 1, '#cbd5e1');
+
+      // Pantalón oscuro
+      pxOutlineRect(c, x + 3 + Math.trunc(stride * 0.5), y + 34, 7, 17, '#1f2937', '#090d16');
+      pxOutlineRect(c, x + 11 - Math.trunc(stride * 0.5), y + 34, 7, 17, '#18202c', '#090d16');
+
+      // Suéter tejido gris carbón / olivo oscuro (holgado como en la foto)
+      pxOutlineRect(c, x, y + 14, 22, 21, '#2d3330', '#111513');
+      // Textura de tejido vertical sutil
+      for (let kx = x + 3; kx < x + 20; kx += 3) {
+        pxRect(c, kx, y + 17, 1, 16, '#232825');
+      }
+      // Estampado tejido blanco/crema en su hombro y costado derecho (izquierda del sprite)
+      pxRect(c, x + 2, y + 15, 6, 3, '#e2e5d8');
+      pxRect(c, x + 2, y + 19, 5, 2, '#cbd0c0');
+      pxRect(c, x + 3, y + 22, 5, 4, '#e2e5d8');
+      pxRect(c, x + 5, y + 23, 2, 2, '#2d3330');
+      pxRect(c, x + 3, y + 27, 4, 5, '#cbd0c0');
+      pxRect(c, x + 7, y + 25, 2, 4, '#e2e5d8');
+
+      // Cuello de camisa negra asomando sobre el cuello redondo del suéter
+      pxRect(c, x + 6, y + 13, 4, 3, '#16191d');
+      pxRect(c, x + 12, y + 13, 4, 3, '#16191d');
+      pxRect(c, x + 8, y + 15, 6, 2, '#222725');
+
+      // Mangas del suéter con balanceo al caminar y manos
+      const armSwing = Math.trunc(stride * 0.5);
+      pxOutlineRect(c, x - 3, y + 15 - armSwing, 4, 13, '#363d39', '#111513');
+      pxRect(c, x - 2, y + 16 - armSwing, 2, 5, '#e2e5d8'); // continuación del gráfico en manga derecha
+      pxOutlineRect(c, x - 3, y + 27 - armSwing, 4, 4, '#e4aa80', '#23170d');
+
+      pxOutlineRect(c, x + 21, y + 15 + armSwing, 4, 13, '#262b28', '#111513');
+      pxOutlineRect(c, x + 21, y + 27 + armSwing, 4, 4, '#d6986d', '#23170d');
+
+      // Cuello y cabeza 16-bit con mejillas, hoyuelo y lengua de fuera
+      pxRect(c, x + 9, y + 10, 4, 4, '#cf9166');
+      pxOutlineRect(c, x + 3, y - 4, 16, 16, '#e6ac82', '#1c1410');
+      pxRect(c, x + 15, y - 3, 3, 14, '#d29368'); // sombreado lateral rostro
+      pxRect(c, x + 2, y + 2, 1, 4, '#d99b72'); // oreja izq
+      pxRect(c, x + 19, y + 2, 1, 4, '#c5865c'); // oreja der
+
+      // Hoyuelo en la mejilla y boca con la lengua asomando de lado (fiel a la foto)
+      pxRect(c, x + 7, y + 6, 1, 2, '#b87a52');
+      pxRect(c, x + 9, y + 8, 6, 1, '#6e3b28');
+      pxRect(c, x + 10, y + 8, 4, 3, '#fb7185'); // lengua rosa
+      pxRect(c, x + 11, y + 9, 2, 1, '#fda4af'); // brillo lengua
+
+      // Ojos expresivos detrás de los lentes
+      pxRect(c, x + 6, y + 2, 3, 3, '#ffffff');
+      pxRect(c, x + 7, y + 2, 2, 3, '#111318');
+      pxRect(c, x + 7, y + 2, 1, 1, '#ffffff');
+
+      pxRect(c, x + 13, y + 2, 3, 3, '#ffffff');
+      pxRect(c, x + 14, y + 2, 2, 3, '#111318');
+      pxRect(c, x + 14, y + 2, 1, 1, '#ffffff');
+
+      // Lentes de armazón superior negro (estilo browline / media pasta de la foto)
+      pxRect(c, x + 4, y + 1, 6, 1, '#090b10');  // ceja armazón izq
+      pxRect(c, x + 12, y + 1, 6, 1, '#090b10'); // ceja armazón der
+      pxRect(c, x + 10, y + 2, 2, 1, '#090b10'); // puente nasal
+      pxRect(c, x + 3, y + 2, 2, 1, '#090b10');  // patilla hacia oreja
+      // Aro inferior delgado translúcido/metálico
+      pxRect(c, x + 5, y + 2, 1, 3, '#64748b');
+      pxRect(c, x + 9, y + 2, 1, 3, '#64748b');
+      pxRect(c, x + 6, y + 5, 3, 1, '#94a3b8');
+      pxRect(c, x + 12, y + 2, 1, 3, '#64748b');
+      pxRect(c, x + 16, y + 2, 1, 3, '#64748b');
+      pxRect(c, x + 13, y + 5, 3, 1, '#94a3b8');
+
+      // Cabello negro abundante, ondulado y despeinado con mechones en la frente
+      pxOutlineRect(c, x + 2, y - 9, 18, 6, '#14171f', '#07090d');
+      pxRect(c, x + 1, y - 6, 3, 8, '#14171f');
+      pxRect(c, x + 18, y - 6, 3, 7, '#14171f');
+      pxRect(c, x + 2, y + 3, 1, 3, '#14171f'); // patilla/nuca como en la foto
+      // Mechones despeinados cayendo sobre la frente
+      pxRect(c, x + 5, y - 3, 3, 2, '#14171f');
+      pxRect(c, x + 10, y - 3, 4, 3, '#14171f');
+      pxRect(c, x + 15, y - 3, 3, 2, '#14171f');
+      // Brillos de ondas en el cabello
+      pxRect(c, x + 5, y - 7, 3, 1, '#333b4d');
+      pxRect(c, x + 11, y - 8, 4, 1, '#333b4d');
+      pxRect(c, x + 8, y - 5, 3, 1, '#293040');
+    }
+
+    // =========================================================================
+    // CAMEO 16-BIT: EQUIPO DE TRAINING (2 ENTRENADORES CON CHALECO CELESTE)
+    // =========================================================================
+    const TRAINING_PHRASE = 'Chicos, recuerden los productos NO SORTEABLES';
+
+    function drawTrainingVest16(c, x, y, compact = false) {
+      if (compact) {
+        // Versión más pequeña del chaleco celeste para la entrenadora de menor estatura
+        pxOutlineRect(c, x + 2, y + 24, 7, 17, '#7dd3fc', '#141820');
+        pxRect(c, x + 3, y + 25, 2, 14, '#bae6fd');
+        pxRect(c, x + 5, y + 25, 2, 9, '#bef264');
+        pxRect(c, x + 6, y + 25, 1, 9, '#f1f5f9');
+        pxRect(c, x + 3, y + 34, 5, 2, '#bef264');
+        pxRect(c, x + 3, y + 35, 5, 1, '#e2e8f0');
+        pxRect(c, x + 3, y + 37, 5, 2, '#bef264');
+
+        pxOutlineRect(c, x + 13, y + 24, 7, 17, '#67c3f0', '#141820');
+        pxRect(c, x + 15, y + 25, 2, 9, '#bef264');
+        pxRect(c, x + 16, y + 25, 1, 9, '#f1f5f9');
+        pxRect(c, x + 14, y + 34, 5, 2, '#bef264');
+        pxRect(c, x + 14, y + 35, 5, 1, '#e2e8f0');
+        pxRect(c, x + 14, y + 37, 5, 2, '#bef264');
+        return;
+      }
+
+      // Chaleco celeste claro abierto al centro con ribete negro (fiel a la 2da foto)
+      // Lado izquierdo del chaleco
+      pxOutlineRect(c, x + 1, y + 14, 8, 21, '#7dd3fc', '#141820');
+      pxRect(c, x + 2, y + 15, 2, 18, '#bae6fd');
+      // Cinta reflejante vertical lima + plata
+      pxRect(c, x + 4, y + 15, 3, 12, '#bef264');
+      pxRect(c, x + 5, y + 15, 1, 12, '#f1f5f9');
+      // Doble cinta reflejante horizontal inferior
+      pxRect(c, x + 2, y + 27, 6, 2, '#bef264');
+      pxRect(c, x + 2, y + 28, 6, 1, '#e2e8f0');
+      pxRect(c, x + 2, y + 31, 6, 2, '#bef264');
+
+      // Lado derecho del chaleco
+      pxOutlineRect(c, x + 13, y + 14, 8, 21, '#67c3f0', '#141820');
+      // Cinta reflejante vertical lima + plata
+      pxRect(c, x + 15, y + 15, 3, 12, '#bef264');
+      pxRect(c, x + 16, y + 15, 1, 12, '#f1f5f9');
+      // Doble cinta reflejante horizontal inferior
+      pxRect(c, x + 14, y + 27, 6, 2, '#bef264');
+      pxRect(c, x + 14, y + 28, 6, 1, '#e2e8f0');
+      pxRect(c, x + 14, y + 31, 6, 2, '#bef264');
+    }
+
+    function drawTrainersCameo(c) {
+      const tr = state.trainers;
+      if (!tr || !tr.active) return;
+
+      const moving = tr.pause <= 0 && state.phase !== 'paused';
+      const stepPhase = moving ? Math.floor(tr.walkTime * 7) % 4 : 0;
+      const stride = stepPhase === 1 ? 2 : (stepPhase === 3 ? -2 : 0);
+      const bob = moving && (stepPhase === 1 || stepPhase === 3) ? -1 : 0;
+      const armSwing = Math.trunc(stride * 0.5);
+
+      const x = Math.round(tr.x);
+      const baseY = 156;
+      const y = baseY + bob;
+
+      if (tr.memberIdx === 0) {
+        // ===============================================================
+        // ENTRENADORA 1 (Más bajita, inspirada en el avatar con cabello suelto ondulado, polar gris + chaleco celeste)
+        // ===============================================================
+        // Sombra en el mismo nivel de piso, ligeramente más compacta
+        pxRect(c, x + 1, baseY + 55, 20, 3, '#0b0f17');
+
+        // Botas de seguridad negras apoyadas al mismo ras del piso
+        pxOutlineRect(c, x + 3 + stride, baseY + 51, 7, 5, '#181c24', '#090b10');
+        pxRect(c, x + 4 + stride, baseY + 52, 2, 1, '#64748b');
+        pxOutlineRect(c, x + 12 - stride, baseY + 51, 7, 5, '#181c24', '#090b10');
+        pxRect(c, x + 13 - stride, baseY + 52, 2, 1, '#64748b');
+
+        // Jeans oscuros más cortos
+        pxOutlineRect(c, x + 4 + Math.trunc(stride * 0.5), y + 40, 6, 12, '#1b2838', '#090d16');
+        pxOutlineRect(c, x + 12 - Math.trunc(stride * 0.5), y + 40, 6, 12, '#15202d', '#090d16');
+
+        // Capa trasera de la melena negra suelta y ondulada
+        pxRect(c, x + 2, y + 8, 18, 18, '#09070f');
+        pxRect(c, x + 1, y + 15, 20, 10, '#14111f');
+
+        // Chamarra polar gris con textura afelpada al centro y cuello con cierre
+        pxOutlineRect(c, x + 3, y + 23, 16, 18, '#6b7280', '#1f2937');
+        pxDither(c, x + 8, y + 24, 6, 15, '#9ca3af', '#525b66', 1);
+        pxOutlineRect(c, x + 7, y + 21, 8, 4, '#78808c', '#1f2937');
+        pxRect(c, x + 11, y + 23, 1, 14, '#cbd5e1');
+
+        // Chaleco celeste de TRAINING adaptado a su estatura
+        drawTrainingVest16(c, x, y, true);
+
+        // Mangas abullonadas de polar gris proporcionales y manos en el tono cálido del avatar
+        pxOutlineRect(c, x - 1, y + 25 - armSwing, 4, 11, '#737b87', '#1f2937');
+        pxDither(c, x, y + 26 - armSwing, 2, 8, '#9ca3af', '#6b7280', 1);
+        pxOutlineRect(c, x - 1, y + 35 - armSwing, 3, 4, '#d98a3c', '#23170d');
+
+        pxOutlineRect(c, x + 19, y + 25 + armSwing, 4, 11, '#646c78', '#1f2937');
+        pxDither(c, x + 20, y + 26 + armSwing, 2, 8, '#8b939f', '#525b66', 1);
+        pxOutlineRect(c, x + 19, y + 35 + armSwing, 3, 4, '#c47931', '#23170d');
+
+        // Cuello con sombra cálida estilo avatar
+        pxRect(c, x + 9, y + 20, 4, 3, '#8c5627');
+        pxRect(c, x + 10, y + 21, 2, 2, '#d98a3c');
+
+        // Rostro pixel-art inspirado en el avatar (piel cálida dorada, sombra de mentón y oreja izquierda visible)
+        pxOutlineRect(c, x + 5, y + 7, 13, 14, '#d98a3c', '#120f1d');
+        pxRect(c, x + 6, y + 19, 11, 1, '#8c5627'); // sombra cálida en barbilla
+        pxRect(c, x + 6, y + 15, 1, 4, '#8c5627');  // sombreado lateral izquierdo
+
+        // Oreja izquierda asomando entre los rizos (como en el avatar)
+        pxRect(c, x + 3, y + 13, 2, 4, '#8c5627');
+        pxRect(c, x + 4, y + 14, 1, 2, '#3b2313');
+
+        // Ojos con pestaña recta superior, ceja expresiva y nariz pixelada del avatar
+        pxRect(c, x + 7, y + 11, 3, 1, '#120f1d');  // ceja izq
+        pxRect(c, x + 7, y + 13, 4, 1, '#120f1d');  // pestaña superior izq
+        pxRect(c, x + 8, y + 14, 2, 2, '#120f1d');  // ojo izq
+        pxRect(c, x + 13, y + 13, 4, 1, '#120f1d'); // pestaña superior der
+        pxRect(c, x + 14, y + 14, 2, 2, '#120f1d'); // ojo der
+        pxRect(c, x + 12, y + 14, 1, 2, '#120f1d'); // nariz
+
+        // Chapitas rosadas/coral en ambas mejillas y boquita definida
+        pxRect(c, x + 6, y + 16, 2, 2, '#d94862');
+        pxRect(c, x + 15, y + 16, 2, 2, '#d94862');
+        pxRect(c, x + 10, y + 18, 3, 1, '#120f1d');
+
+        // Cabello negro suelto y ondulado cayendo hasta los hombros con raya en pico y brillos grises
+        // Coronilla y raya frontal en pico despejando la frente
+        pxRect(c, x + 4, y + 4, 14, 3, '#14111f');
+        pxRect(c, x + 5, y + 3, 12, 1, '#09070f');
+        pxRect(c, x + 3, y + 6, 7, 3, '#14111f');
+        pxRect(c, x + 3, y + 9, 5, 3, '#14111f');
+        pxRect(c, x + 12, y + 6, 7, 3, '#14111f');
+        pxRect(c, x + 14, y + 9, 6, 3, '#14111f');
+
+        // Ondas laterales sueltas enmarcando la cara y cayendo sobre los hombros
+        pxRect(c, x + 2, y + 8, 3, 5, '#14111f');
+        pxRect(c, x + 1, y + 16, 4, 8, '#14111f');
+        pxRect(c, x + 2, y + 24, 4, 2, '#14111f');
+
+        pxRect(c, x + 17, y + 9, 3, 6, '#14111f');
+        pxRect(c, x + 17, y + 15, 4, 9, '#14111f');
+        pxRect(c, x + 16, y + 24, 4, 2, '#14111f');
+
+        // Brillos grises pixel-art en la parte superior y en los rizos laterales (fiel al avatar)
+        pxRect(c, x + 6, y + 6, 3, 1, '#5b6270');
+        pxRect(c, x + 12, y + 6, 5, 1, '#5b6270');
+        pxRect(c, x + 3, y + 10, 1, 2, '#5b6270');
+        pxRect(c, x + 2, y + 18, 1, 2, '#5b6270');
+        pxRect(c, x + 3, y + 21, 1, 3, '#5b6270');
+        pxRect(c, x + 18, y + 11, 1, 2, '#5b6270');
+        pxRect(c, x + 18, y + 17, 1, 2, '#5b6270');
+        pxRect(c, x + 19, y + 20, 1, 3, '#5b6270');
+      } else {
+        // ===============================================================
+        // ENTRENADOR 2 (Foto 2: Polo café, lentes finos, guantes verdes, radio + chaleco celeste)
+        // ===============================================================
+        // Sombra sobre la rejilla
+        pxRect(c, x - 1, baseY + 55, 24, 3, '#0b0f17');
+
+        // Botas de seguridad negras
+        pxOutlineRect(c, x + 2 + stride, baseY + 50, 8, 6, '#181c24', '#090b10');
+        pxRect(c, x + 3 + stride, baseY + 51, 3, 1, '#64748b');
+        pxOutlineRect(c, x + 12 - stride, baseY + 50, 8, 6, '#181c24', '#090b10');
+        pxRect(c, x + 13 - stride, baseY + 51, 3, 1, '#64748b');
+
+        // Jeans oscuros
+        pxOutlineRect(c, x + 3 + Math.trunc(stride * 0.5), y + 34, 7, 17, '#1b2838', '#090d16');
+        pxOutlineRect(c, x + 11 - Math.trunc(stride * 0.5), y + 34, 7, 17, '#15202d', '#090d16');
+
+        // Camisa/polo café oscuro debajo del chaleco
+        pxOutlineRect(c, x + 2, y + 14, 18, 21, '#3f2524', '#170d0d');
+        // Cuello tipo polo marrón
+        pxRect(c, x + 7, y + 13, 3, 3, '#4d2e2d');
+        pxRect(c, x + 12, y + 13, 3, 3, '#4d2e2d');
+        pxRect(c, x + 10, y + 15, 2, 4, '#291716');
+
+        // Chaleco celeste de TRAINING
+        drawTrainingVest16(c, x, y);
+
+        // Radio walkie-talkie negro con antena y etiqueta blanca colgado a la cintura (foto 2)
+        pxRect(c, x + 3, y + 29, 1, 5, '#090b10'); // antena
+        pxOutlineRect(c, x + 1, y + 33, 5, 7, '#111827', '#05070b');
+        pxRect(c, x + 2, y + 37, 3, 2, '#f8fafc');
+
+        // Mangas largas café oscuro + guantes verde esmeralda con palma negra y scanner
+        pxOutlineRect(c, x - 3, y + 15 - armSwing, 4, 12, '#4a2c2a', '#170d0d');
+        pxOutlineRect(c, x - 3, y + 26 - armSwing, 4, 5, '#059669', '#090d16'); // guante verde
+        pxRect(c, x - 2, y + 29 - armSwing, 3, 2, '#111827');
+        pxRect(c, x - 4, y + 28 - armSwing, 4, 2, '#334155'); // hand-held / scanner
+
+        pxOutlineRect(c, x + 21, y + 15 + armSwing, 4, 12, '#38201f', '#170d0d');
+        pxOutlineRect(c, x + 21, y + 26 + armSwing, 4, 5, '#059669', '#090d16'); // guante verde
+        pxRect(c, x + 21, y + 29 + armSwing, 3, 2, '#111827');
+
+        // Cuello y cabeza 16-bit con lentes de armazón fino metálico/transparente
+        pxRect(c, x + 9, y + 10, 4, 4, '#cc8e64');
+        pxOutlineRect(c, x + 3, y - 4, 16, 16, '#e3a77d', '#1c1410');
+        pxRect(c, x + 15, y - 3, 3, 14, '#cf9066');
+        pxRect(c, x + 2, y + 2, 1, 4, '#cf9066');
+        pxRect(c, x + 19, y + 2, 1, 4, '#bf8259');
+
+        // Ojos y boca serena
+        pxRect(c, x + 6, y + 2, 2, 3, '#14171f');
+        pxRect(c, x + 6, y + 2, 1, 1, '#ffffff');
+        pxRect(c, x + 13, y + 2, 2, 3, '#14171f');
+        pxRect(c, x + 13, y + 2, 1, 1, '#ffffff');
+        pxRect(c, x + 9, y + 8, 4, 1, '#8c5339');
+
+        // Lentes finos claros/metálicos (como en la foto 2)
+        pxRect(c, x + 5, y + 1, 5, 1, '#cbd5e1');
+        pxRect(c, x + 5, y + 5, 5, 1, '#94a3b8');
+        pxRect(c, x + 5, y + 2, 1, 3, '#94a3b8');
+        pxRect(c, x + 9, y + 2, 1, 3, '#94a3b8');
+        pxRect(c, x + 10, y + 2, 2, 1, '#cbd5e1'); // puente
+        pxRect(c, x + 12, y + 1, 5, 1, '#cbd5e1');
+        pxRect(c, x + 12, y + 5, 5, 1, '#94a3b8');
+        pxRect(c, x + 12, y + 2, 1, 3, '#94a3b8');
+        pxRect(c, x + 16, y + 2, 1, 3, '#94a3b8');
+        pxRect(c, x + 3, y + 2, 2, 1, '#cbd5e1'); // varilla
+
+        // Cabello negro corto con flequillo recto y laterales rebajados
+        pxOutlineRect(c, x + 3, y - 8, 16, 5, '#14171f', '#07090d');
+        pxRect(c, x + 5, y - 3, 12, 2, '#14171f');
+        pxRect(c, x + 6, y - 6, 5, 1, '#333b4d');
+      }
+    }
+
+    // =========================================================================
+    // ESTADO DEL JUEGO
+    // =========================================================================
+    const state = {
+      phase: 'menu',
+      shiftId: 'TM',
+      clockMin: SHIFTS.TM.startMin,
+      elapsedSec: 0,
+      lives: 3,
+      score: 0,
+      best: Number(localStorage.getItem('sorterRushBest') || 0),
+      combo: 1,
+      hits: 0,
+      attempts: 0,
+      speedMult: 1.0,
+      beltOffset: 0,
+      sorterOffset: 0,
+      multiplierTimer: 0,
+      vestAnimTimer: 0,
+      opActionTimer: 0,
+      opActionDir: 1,
+      nextCptIdx: 0,
+      currentProduct: null,
+      productProgress: 0,
+      mergingPackets: [],
+      rejectedPackets: [],
+      injectedPackets: [],
+      feedbacks: [],
+      soundOn: true,
+      scoreSaved: false,
+      lastUtil: 0,
+      lastLdap: localStorage.getItem('sorterRushLastLdap') || '',
+      bgBeltOffset: 0,
+      bgInjectPhase: 0.25,
+      bgCarryKind: 'bagYellow',
+      bgChuteBag: { t: 0.35, wait: 0, kind: 'bagYellow' },
+      bgBeltPackets: [
+        { x: 166, kind: 'bagYellow' },
+        { x: 192, kind: 'boxKraft' }
+      ],
+      cptRush: {
+        active: false,
+        startMin: 0,
+        targetMin: 0,
+        label: ''
+      },
+      fgChuteBags: [
+        { t: 0.25, lane: 0, kind: 'bagYellow' }
+      ],
+      fgChuteSpawnTimer: 0.5,
+      atGuy: {
+        active: false,
+        x: FB_W + 18,
+        dir: -1,
+        cooldown: 4.5,
+        pause: 0,
+        didStop: false,
+        walkTime: 0,
+        phraseIdx: 0
+      },
+      trainers: {
+        active: false,
+        x: -26,
+        dir: 1,
+        cooldown: 8.5,
+        pause: 0,
+        didStop: false,
+        walkTime: 0,
+        memberIdx: 0
+      },
+      mzLights: Array.from({ length: 2 }, () => Array(15).fill(0)),
+      pickers: [
+        { floor: 0, x: 42, dir: 1, speed: 26, pause: 0, lastAisle: -1 },
+        { floor: 0, x: 230, dir: -1, speed: 22, pause: 0, lastAisle: -1 },
+        { floor: 0, x: 395, dir: -1, speed: 28, pause: 0, lastAisle: -1 },
+        { floor: 1, x: 118, dir: 1, speed: 24, pause: 0, lastAisle: -1 },
+        { floor: 1, x: 334, dir: -1, speed: 30, pause: 0, lastAisle: -1 }
+      ]
+    };
+
+    let audioCtx = null;
+    function playTone(freq, dur, type = 'square', gainVal = 0.05) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function pickNextProduct() {
+      const r = Math.random();
+      let pool;
+      if (r < 0.42) {
+        pool = PRODUCTS.filter(p => p.sortable && (p.kind.startsWith('bag') || p.kind.startsWith('box')));
+      } else if (r < 0.72) {
+        pool = PRODUCTS.filter(p => p.sortable && p.kind.startsWith('auto'));
+      } else {
+        pool = PRODUCTS.filter(p => !p.sortable);
+      }
+      state.currentProduct = pool[Math.floor(Math.random() * pool.length)];
+      state.productProgress = 0;
+    }
+
+    function setShift(shiftId) {
+      state.shiftId = shiftId;
+      const sh = SHIFTS[shiftId];
+      state.clockMin = sh.startMin;
+      state.nextCptIdx = 0;
+      state.cptRush = { active: false, startMin: 0, targetMin: 0, label: '' };
+      document.querySelectorAll('.shift-btn').forEach(btn => {
+        const active = btn.dataset.shift === shiftId;
+        btn.className = active
+          ? 'shift-btn p-2.5 rounded-xl border-2 border-[#ffe600] bg-[#ffe600]/15 text-left transition'
+          : 'shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition';
+      });
+      updateHud();
+    }
+
+    function formatClock(totalMin) {
+      const m = Math.floor(totalMin) % (24 * 60);
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function formatCountdownSec(totalSec) {
+      const s = Math.max(0, Math.ceil(totalSec));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function updateHud() {
+      const sh = SHIFTS[state.shiftId];
+      const clockRate = getShiftClockRate(sh);
+      const nowStr = formatClock(state.clockMin);
+      const endStr = formatClock(sh.endMin);
+
+      document.getElementById('shiftBadge').textContent = sh.id;
+      document.getElementById('clockDisplay').textContent = `${ formatClock(sh.startMin) } - ${ endStr }`;
+
+      // Reloj virtual estilo FIFA: avanza todo el horario del turno en 5 minutos reales
+      const totalSpanMin = Math.max(1, sh.endMin - sh.startMin);
+      const shiftPct = Math.max(0, Math.min(100, ((state.clockMin - sh.startMin) / totalSpanMin) * 100));
+      const remShiftSec = Math.max(0, (sh.endMin - state.clockMin) / clockRate);
+
+      const vClockEl = document.getElementById('shiftVirtualClock');
+      const endTargetEl = document.getElementById('shiftEndTarget');
+      const rangeEl = document.getElementById('shiftStartEndRange');
+      const progBarEl = document.getElementById('shiftProgressBar');
+      const countdownBadge = document.getElementById('shiftCountdownBadge');
+
+      if (vClockEl) vClockEl.textContent = nowStr;
+      if (endTargetEl) endTargetEl.textContent = `Meta ${endStr}`;
+      if (rangeEl) rangeEl.textContent = `/ ${endStr}`;
+      if (progBarEl) progBarEl.style.width = `${shiftPct.toFixed(1)}%`;
+
+      if (countdownBadge) {
+        if (state.phase === 'playing' && remShiftSec <= 20) {
+          countdownBadge.className = 'inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-rose-950/90 border border-rose-500 shadow-inner min-w-[148px] animate-pulse';
+        } else {
+          countdownBadge.className = 'inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-700 shadow-inner min-w-[148px]';
+        }
+      }
+
+      const cptEl = document.getElementById('cptStatus');
+      if (state.cptRush && state.cptRush.active) {
+        const cptRemSec = Math.max(1, Math.ceil((state.cptRush.targetMin - state.clockMin) / clockRate));
+        cptEl.textContent = `🔥 ¡PICO CPT ${state.cptRush.label}! (${cptRemSec}s)`;
+        cptEl.className = 'text-amber-300 font-extrabold animate-pulse';
+      } else if (state.nextCptIdx < sh.cpts.length) {
+        const nextMin = sh.cpts[state.nextCptIdx];
+        cptEl.textContent = `Próx CPT ${formatClock(nextMin)}`;
+        cptEl.className = 'text-emerald-300 font-semibold';
+      } else {
+        cptEl.textContent = 'CPTs completados';
+        cptEl.className = 'text-sky-300 font-semibold';
+      }
+
+      document.getElementById('livesDisplay').textContent =
+        '❤️'.repeat(Math.max(0, state.lives)) + '🖤'.repeat(Math.max(0, 3 - state.lives));
+      document.getElementById('scoreDisplay').textContent = state.score.toLocaleString('es-MX');
+      document.getElementById('bestMenuDisplay').textContent = state.best.toLocaleString('es-MX');
+
+      const effSpeed = state.speedMult * (state.cptRush && state.cptRush.active ? 1.38 : 1.0);
+      const speedEl = document.getElementById('speedBadge');
+      speedEl.textContent = state.cptRush && state.cptRush.active
+        ? `Velocidad ${effSpeed.toFixed(1)}x 🔥CPT`
+        : `Velocidad ${effSpeed.toFixed(1)}x`;
+      document.getElementById('comboBadge').textContent = `x${state.combo}`;
+
+      const multPill = document.getElementById('multPill');
+      if (state.multiplierTimer > 0) {
+        multPill.classList.remove('hidden');
+        multPill.textContent = `x2 · ${Math.ceil(state.multiplierTimer)}s`;
+      } else {
+        multPill.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // SISTEMA DE REGISTRO DE PUNTUACIÓN Y RANKING (LOCALSTORAGE)
+    // =========================================================================
+    const LEADERBOARD_KEY = 'sorterRushLeaderboard_v1';
+
+    function loadLeaderboard() {
+      try {
+        const raw = localStorage.getItem(LEADERBOARD_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveLeaderboardEntry(ldapRaw) {
+      if (state.scoreSaved) return;
+      const cleanLdap = (ldapRaw || '').trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!cleanLdap) {
+        const input = document.getElementById('ldapInput');
+        input.focus();
+        input.classList.add('border-rose-500');
+        setTimeout(() => input.classList.remove('border-rose-500'), 900);
+        return;
+      }
+
+      const list = loadLeaderboard();
+      const entry = {
+        id: Date.now(),
+        ldap: cleanLdap,
+        shift: state.shiftId,
+        score: state.score,
+        util: state.lastUtil,
+        date: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' })
+      };
+      list.push(entry);
+      list.sort((a, b) => (b.score - a.score) || (b.util - a.util));
+      const trimmed = list.slice(0, 30);
+
+      try {
+        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(trimmed));
+        localStorage.setItem('sorterRushLastLdap', cleanLdap);
+      } catch (_) {}
+
+      state.lastLdap = cleanLdap;
+      state.scoreSaved = true;
+
+      const saveBtn = document.getElementById('saveScoreBtn');
+      const input = document.getElementById('ldapInput');
+      const msg = document.getElementById('saveScoreMsg');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'GUARDADO';
+      input.disabled = true;
+      msg.classList.remove('hidden');
+
+      playTone(880, 0.12, 'triangle', 0.07);
+      renderLeaderboards(entry.id);
+    }
+
+    function renderLeaderboards(highlightId = null) {
+      const list = loadLeaderboard();
+      const totalLabel = document.getElementById('totalRecordsLabel');
+      if (totalLabel) {
+        totalLabel.textContent = `${list.length} ${list.length === 1 ? 'registro' : 'registros'}`;
+      }
+
+      const buildRows = (maxItems) => {
+        if (list.length === 0) {
+          return `<div class="text-slate-500 text-center py-2">Aún no hay puntuaciones registradas. ¡Sé el primero!</div>`;
+        }
+        return list.slice(0, maxItems).map((item, idx) => {
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+          const isHi = highlightId && item.id === highlightId;
+          const rowCls = isHi
+            ? 'bg-[#ffe600]/20 border border-[#ffe600]/70 text-white'
+            : 'bg-slate-900/90 border border-slate-800/90 text-slate-200';
+          return `
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg ${rowCls}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-black text-[11px] w-6 text-left text-[#ffe600]">${medal}</span>
+                <span class="font-bold truncate">${escapeHtml(item.ldap)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-extrabold text-slate-300">${escapeHtml(item.shift || 'TM')}</span>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="text-[11px] font-semibold text-emerald-400">${Number(item.util || 0)}%</span>
+                <span class="pixel-font text-[11px] text-[#ffe600]">${Number(item.score || 0).toLocaleString('es-MX')}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      const endEl = document.getElementById('endLeaderboardList');
+      if (endEl) endEl.innerHTML = buildRows(10);
+
+      const menuEl = document.getElementById('menuLeaderboardList');
+      if (menuEl) menuEl.innerHTML = buildRows(25);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[ch]));
+    }
+
+    function copyRankingToClipboard() {
+      const list = loadLeaderboard();
+      const msgEl = document.getElementById('copyRankingMsg');
+      if (list.length === 0) {
+        msgEl.textContent = 'Sin registros para copiar.';
+        return;
+      }
+      const lines = ['Pos\tLDAP\tTurno\tProductividad\tUtilización\tFecha'];
+      list.forEach((r, i) => {
+        lines.push(`${i + 1}\t${r.ldap}\t${r.shift}\t${r.score}\t${r.util}%\t${r.date || ''}`);
+      });
+      const ta = document.createElement('textarea');
+      ta.value = lines.join('\n');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        msgEl.textContent = '✔ Tabla copiada al portapapeles';
+      } catch (_) {
+        msgEl.textContent = 'No se pudo copiar automáticamente';
+      }
+      document.body.removeChild(ta);
+      setTimeout(() => { msgEl.textContent = ''; }, 2500);
+    }
+
+    function startGame() {
+      const sh = SHIFTS[state.shiftId];
+      state.phase = 'playing';
+      state.clockMin = sh.startMin;
+      state.elapsedSec = 0;
+      state.lives = 3;
+      state.score = 0;
+      state.combo = 1;
+      state.hits = 0;
+      state.attempts = 0;
+      state.speedMult = 1.0;
+      state.multiplierTimer = 0;
+      state.vestAnimTimer = 0;
+      state.opActionTimer = 0;
+      state.nextCptIdx = 0;
+      state.mergingPackets = [];
+      state.rejectedPackets = [];
+      state.injectedPackets = [];
+      state.feedbacks = [];
+      state.scoreSaved = false;
+      state.cptRush = { active: false, startMin: 0, targetMin: 0, label: '' };
+      state.fgChuteBags = [{ t: 0.22, lane: 0, kind: 'bagYellow' }];
+      state.fgChuteSpawnTimer = 0.35;
+      state.atGuy = {
+        active: false,
+        x: FB_W + 18,
+        dir: -1,
+        cooldown: 4.0,
+        pause: 0,
+        didStop: false,
+        walkTime: 0,
+        phraseIdx: state.atGuy ? state.atGuy.phraseIdx : 0
+      };
+      state.trainers = {
+        active: false,
+        x: -26,
+        dir: 1,
+        cooldown: 8.0,
+        pause: 0,
+        didStop: false,
+        walkTime: 0,
+        memberIdx: state.trainers ? state.trainers.memberIdx : 0
+      };
+      pickNextProduct();
+      document.getElementById('startOverlay').classList.add('hidden');
+      document.getElementById('pauseOverlay').classList.add('hidden');
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('rankingOverlay').classList.add('hidden');
+      playTone(520, 0.12, 'triangle', 0.07);
+      updateHud();
+    }
+
+    function togglePause() {
+      if (state.phase === 'playing') {
+        state.phase = 'paused';
+        document.getElementById('pauseOverlay').classList.remove('hidden');
+        document.getElementById('pauseLabel').textContent = 'REANUDAR';
+        document.getElementById('pauseIcon').textContent = '▶';
+      } else if (state.phase === 'paused') {
+        state.phase = 'playing';
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        document.getElementById('pauseLabel').textContent = 'PAUSA';
+        document.getElementById('pauseIcon').textContent = '⏸';
+      }
+    }
+
+    function finishGame(completed) {
+      state.phase = 'gameover';
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem('sorterRushBest', String(state.best));
+      }
+      const sh = SHIFTS[state.shiftId];
+      const util = state.attempts > 0 ? Math.round((state.hits / state.attempts) * 100) : 0;
+      state.lastUtil = util;
+      state.scoreSaved = false;
+
+      document.getElementById('endTitle').textContent = completed ? 'Turno Completado' : 'Paro por Seguridad';
+      document.getElementById('endShiftTag').textContent = sh.id;
+      document.getElementById('finalProd').textContent = state.score.toLocaleString('es-MX');
+      document.getElementById('finalTarget').textContent = sh.target.toLocaleString('es-MX');
+      document.getElementById('finalUtil').textContent = `${util}%`;
+
+      // Preparar formulario de registro LDAP
+      const input = document.getElementById('ldapInput');
+      const saveBtn = document.getElementById('saveScoreBtn');
+      const msg = document.getElementById('saveScoreMsg');
+      input.disabled = false;
+      input.value = state.lastLdap || '';
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'REGISTRAR';
+      msg.classList.add('hidden');
+
+      renderLeaderboards();
+      document.getElementById('gameOverOverlay').classList.remove('hidden');
+      setTimeout(() => input.focus(), 80);
+    }
+
+    function handleDecision(inject) {
+      if (state.phase !== 'playing' || !state.currentProduct) return;
+      const prod = state.currentProduct;
+      const correct = (inject && prod.sortable) || (!inject && !prod.sortable);
+      state.attempts += 1;
+      state.opActionTimer = 0.18;
+      state.opActionDir = inject ? 1 : -1;
+
+      const curX = Math.round(118 + state.productProgress * 206);
+      const mult = state.multiplierTimer > 0 ? 2 : 1;
+      if (correct) {
+        state.hits += 1;
+        state.combo = Math.min(8, state.combo + 1);
+        const gained = Math.round(prod.points * (1 + (state.combo - 1) * 0.1) * mult);
+        state.score += gained;
+        state.feedbacks.push({ x: 220, y: 132, text: `+${gained}${mult > 1 ? ' ⚡x2' : ''}`, color: '#4ade80', life: 0.9 });
+        playTone(mult > 1 ? 880 : 660, 0.09, 'square', 0.05);
+
+        if (inject) {
+          // El paquete viaja por la última banda angulada hacia INFEED 5 y luego entra al Sorter
+          state.mergingPackets.push({ t: 0, kind: prod.kind });
+        } else {
+          // El producto no sorteable cae al contenedor negro "PRODUCTO NO SORTEABLE"
+          state.rejectedPackets.push({ x: curX, y: 142, t: 0, kind: prod.kind });
+        }
+      } else {
+        state.combo = 1;
+        state.lives -= 1;
+        state.feedbacks.push({ x: 215, y: 132, text: 'ERROR -1 ❤', color: '#f87171', life: 1.1 });
+        playTone(170, 0.22, 'sawtooth', 0.07);
+        if (state.lives <= 0) {
+          updateHud();
+          finishGame(false);
+          return;
+        }
+      }
+
+      pickNextProduct();
+      updateHud();
+    }
+
+    // =========================================================================
+    // RELOJ DIGITAL LED 16-BIT MONTADO EN LA COLUMNA CENTRAL
+    // =========================================================================
+    const LED_DIGITS_4X7 = {
+      '0': ['1111','1001','1001','1001','1001','1001','1111'],
+      '1': ['0001','0001','0001','0001','0001','0001','0001'],
+      '2': ['1111','0001','0001','1111','1000','1000','1111'],
+      '3': ['1111','0001','0001','1111','0001','0001','1111'],
+      '4': ['1001','1001','1001','1111','0001','0001','0001'],
+      '5': ['1111','1000','1000','1111','0001','0001','1111'],
+      '6': ['1111','1000','1000','1111','1001','1001','1111'],
+      '7': ['1111','0001','0001','0001','0001','0001','0001'],
+      '8': ['1111','1001','1001','1111','1001','1001','1111'],
+      '9': ['1111','1001','1001','1111','0001','0001','1111']
+    };
+
+    function drawColumnDigitalClock16(c, centerColX, y) {
+      const w = 29;
+      const h = 13;
+      const x = Math.round(centerColX - Math.floor(w / 2));
+
+      // Sombra proyectada sobre la columna blanca y soporte trasero
+      pxRect(c, centerColX - 6, y + h, 12, 2, '#64748b');
+      pxRect(c, centerColX - 4, y - 1, 8, 1, '#334155');
+
+      // Carcasa rectangular negra con esquinas redondeadas (silueta 16-bit)
+      pxRect(c, x + 2, y, w - 4, h, '#07090d');
+      pxRect(c, x + 1, y + 1, w - 2, h - 2, '#07090d');
+      pxRect(c, x, y + 2, w, h - 4, '#07090d');
+
+      // Bisel interior oscuro siguiendo los bordes redondos
+      pxRect(c, x + 2, y + 1, w - 4, 1, '#262d3b');
+      pxRect(c, x + 1, y + 2, 1, h - 4, '#1e2430');
+      pxRect(c, x + w - 2, y + 2, 1, h - 4, '#141821');
+      pxRect(c, x + 2, y + h - 2, w - 4, 1, '#12151c');
+
+      // Pantalla interior negra profunda
+      pxRect(c, x + 2, y + 2, w - 4, h - 4, '#050508');
+
+      // Hora sincronizada con el reloj del turno (HH:MM) en LED rojo
+      const timeStr = formatClock(state.clockMin);
+      const digits = [timeStr[0], timeStr[1], timeStr[3], timeStr[4]];
+      const dxPositions = [x + 4, x + 9, x + 16, x + 21];
+      const dy = y + 3;
+      const ghost = LED_DIGITS_4X7['8'];
+
+      for (let idx = 0; idx < 4; idx++) {
+        const dx = dxPositions[idx];
+        const glyph = LED_DIGITS_4X7[digits[idx]] || LED_DIGITS_4X7['0'];
+        for (let r = 0; r < 7; r++) {
+          for (let col = 0; col < 4; col++) {
+            if (glyph[r][col] === '1') {
+              c.fillStyle = r === 0 ? '#ff4d4d' : '#ef1e1e';
+              c.fillRect(dx + col, dy + r, 1, 1);
+            } else if (ghost[r][col] === '1') {
+              // Segmentos apagados tenues tipo display real
+              c.fillStyle = '#240707';
+              c.fillRect(dx + col, dy + r, 1, 1);
+            }
+          }
+        }
+      }
+
+      // Dos puntos centrales (:) parpadeantes en rojo
+      const blinkOn = Math.floor(performance.now() / 500) % 2 === 0;
+      c.fillStyle = blinkOn ? '#ff2a2a' : '#450a0a';
+      c.fillRect(x + 14, dy + 2, 1, 1);
+      c.fillRect(x + 14, dy + 4, 1, 1);
+    }
+
+    // =========================================================================
+    // MEZZANINE MULTI-NIVEL 16-BIT (RACKS AZULES, VIGAS NARANJAS, TOTES MELI)
+    // =========================================================================
+    function drawMezzanine() {
+      const floors = [
+        { idx: 0, y: 41, h: 33 },
+        { idx: 1, y: 75, h: 34 }
+      ];
+      const aisleW = 32;
+      const startX = 6;
+      const walkTick = performance.now() * 0.012;
+
+      for (const fl of floors) {
+        pxRect(g, 0, fl.y, FB_W, fl.h, '#151e2e');
+
+        // 1. Fondo de pasillos, sensores LED e inventario por rack
+        for (let a = 0; a < 15; a++) {
+          const ax = startX + a * aisleW;
+          if (ax >= FB_W - 4) break;
+          const light = state.mzLights[fl.idx][a];
+          const bright = light > 0.55;
+          const warm = light > 0.14;
+
+          // Pasillo central con sensor de movimiento independiente (contraste claro encendido/apagado)
+          if (bright) {
+            pxRect(g, ax + 3, fl.y + 1, aisleW - 4, fl.h - 3, '#4b3f24');
+            pxDither(g, ax + 6, fl.y + 2, aisleW - 10, fl.h - 5, '#85682a', '#5c4b26', 1);
+            pxDither(g, ax + 10, fl.y + 2, 12, fl.h - 5, '#ca9a2c', '#85682a', 1);
+            // Luminaria LED de sensor encendida al 100%
+            pxRect(g, ax + 9, fl.y + 1, 14, 2, '#ffffff');
+            pxRect(g, ax + 7, fl.y + 3, 18, 1, '#fde047');
+          } else if (warm) {
+            pxRect(g, ax + 3, fl.y + 1, aisleW - 4, fl.h - 3, '#2b2820');
+            pxDither(g, ax + 9, fl.y + 2, 14, fl.h - 5, '#4f4325', '#2b2820', 1);
+            // Luminaria LED atenuándose tras salir el picker
+            pxRect(g, ax + 10, fl.y + 1, 12, 2, '#fef08a');
+          } else {
+            pxRect(g, ax + 3, fl.y + 1, aisleW - 4, fl.h - 3, '#111826');
+            pxRect(g, ax + 11, fl.y + 1, 10, 1, '#334155');
+          }
+
+          // Nivel superior del piso alto: Tarimas blancas retractiladas sobre pallet de madera (foto 2)
+          if (fl.idx === 0) {
+            for (const pxOff of [4, aisleW - 12]) {
+              pxRect(g, ax + pxOff, fl.y + 2, 9, 6, bright ? '#ffffff' : (warm ? '#e2e8f0' : '#94a3b8'));
+              pxRect(g, ax + pxOff + 6, fl.y + 2, 3, 6, bright ? '#cbd5e1' : '#64748b');
+              pxRect(g, ax + pxOff, fl.y + 8, 9, 1, '#92400e');
+            }
+          } else {
+            // Cajas kraft superiores en el nivel bajo del MZ
+            for (const pxOff of [4, aisleW - 12]) {
+              pxRect(g, ax + pxOff, fl.y + 2, 9, 6, bright ? '#eab676' : (warm ? '#c29258' : '#7c5c36'));
+              pxRect(g, ax + pxOff + 6, fl.y + 2, 3, 6, bright ? '#b07d44' : '#573f24');
+            }
+          }
+          // Larguero naranja superior
+          pxRect(g, ax + 2, fl.y + 9, aisleW - 3, 2, bright ? '#fb923c' : '#ea580c');
+
+          // Estanterías laterales repletas de totes amarillos de Meli dejando el pasillo al centro
+          const toteMain = bright ? '#ffe600' : (warm ? '#eab308' : '#856200');
+          const toteHi = bright ? '#fffbeb' : (warm ? '#fef08a' : '#b48600');
+          const toteSh = bright ? '#ca8a04' : '#5c4200';
+          for (const sy of [fl.y + 12, fl.y + 20]) {
+            for (const tx of [ax + 4, ax + 9, ax + aisleW - 13, ax + aisleW - 8]) {
+              pxRect(g, tx, sy, 4, 6, toteMain);
+              pxRect(g, tx, sy, 4, 1, toteHi);
+              pxRect(g, tx + 3, sy, 1, 6, toteSh);
+              pxRect(g, tx + 1, sy + 2, 2, 1, '#3b2506');
+            }
+            pxRect(g, ax + 2, sy + 6, 10, 1, '#c2410c');
+            pxRect(g, ax + aisleW - 13, sy + 6, 12, 1, '#c2410c');
+          }
+        }
+
+        // 2. Pickers 16-bit caminando continuamente por la pasarela del piso activo
+        for (const p of state.pickers) {
+          if (p.floor !== fl.idx) continue;
+          const px = Math.round(p.x);
+          const py = fl.y + fl.h - 16;
+          const moving = p.pause <= 0 && state.phase !== 'paused';
+          const stride = moving ? (Math.floor(walkTick + px * 0.35) & 1) : 0;
+          const bob = moving && stride === 1 ? -1 : 0;
+
+          // Piernas con paso alternado al caminar
+          if (stride === 0) {
+            pxRect(g, px, py + 9, 2, 4, '#1e293b');
+            pxRect(g, px + 3, py + 9, 2, 4, '#0f172a');
+          } else {
+            pxRect(g, px - 1, py + 9, 2, 4, '#1e293b');
+            pxRect(g, px + 4, py + 8, 2, 4, '#0f172a');
+          }
+          // Torso con chaleco celeste y cinta reflejante lima
+          pxRect(g, px, py + 3 + bob, 5, 6, '#38bdf8');
+          pxRect(g, px, py + 6 + bob, 5, 1, '#bef264');
+          // Cabeza y cabello mirando en dirección de marcha
+          pxRect(g, px + 1, py + bob, 3, 3, '#f2be8c');
+          pxRect(g, px + 1, py - 1 + bob, 3, 1, '#141820');
+          pxRect(g, p.dir > 0 ? px + 3 : px + 1, py + 1 + bob, 1, 1, '#141820');
+
+          // Carrito de picking con tote amarillo delante del picker según su dirección
+          const cartX = p.dir > 0 ? px + 5 : px - 6;
+          pxRect(g, cartX, py + 4, 5, 4, '#ffe600');
+          pxRect(g, cartX, py + 4, 5, 1, '#fff799');
+          pxRect(g, cartX, py + 8, 5, 4, '#94a3b8');
+          pxRect(g, cartX, py + 12, 2, 1, '#0f172a');
+          pxRect(g, cartX + 3, py + 12, 2, 1, '#0f172a');
+        }
+
+        // 3. Barandal amarillo frontal y postes verticales AZULES delante de la pasarela
+        for (let a = 0; a < 15; a++) {
+          const ax = startX + a * aisleW;
+          if (ax >= FB_W - 4) break;
+          pxRect(g, ax + 2, fl.y + fl.h - 8, aisleW - 3, 1, '#fde047');
+          pxRect(g, ax + 2, fl.y + fl.h - 5, aisleW - 3, 1, '#ca8a04');
+          for (let rx = ax + 6; rx < ax + aisleW - 2; rx += 8) {
+            pxRect(g, rx, fl.y + fl.h - 8, 1, 5, '#eab308');
+          }
+
+          // Poste vertical AZUL de rack selectivo (fiel a las fotos 2 y 4)
+          pxRect(g, ax, fl.y, 3, fl.h - 2, '#1d4ed8');
+          pxRect(g, ax, fl.y, 1, fl.h - 2, '#60a5fa');
+          pxRect(g, ax + 2, fl.y, 1, fl.h - 2, '#172554');
+        }
+
+        // Viga maestra horizontal NARANJA entre niveles del Mezzanine
+        pxRect(g, 0, fl.y + fl.h - 3, FB_W, 3, '#ea580c');
+        pxRect(g, 0, fl.y + fl.h - 3, FB_W, 1, '#fdba74');
+        pxRect(g, 0, fl.y + fl.h - 1, FB_W, 1, '#7c2d12');
+      }
+
+      // Columnas cuadradas blancas estructurales de la nave (fotos 1, 2, 3 y 4)
+      for (const colX of [84, 250, 424]) {
+        pxRect(g, colX - 1, 0, 12, 117, '#141820');
+        pxRect(g, colX, 0, 10, 116, '#e2e8f0');
+        pxRect(g, colX, 0, 3, 116, '#ffffff');
+        pxRect(g, colX + 7, 0, 3, 116, '#94a3b8');
+        // Abrazaderas metálicas visibles en las columnas blancas
+        for (const cy of [20, 56, 90]) {
+          pxRect(g, colX - 2, cy, 14, 2, '#475569');
+          pxRect(g, colX - 2, cy, 14, 1, '#cbd5e1');
+        }
+        pxOutlineRect(g, colX - 2, 113, 14, 4, '#64748b', '#141820');
+        if (colX === 250) {
+          // Reloj digital industrial montado en la parte alta de la columna central
+          drawColumnDigitalClock16(g, colX + 5, 25);
+
+          // Extintor con gabinete/señalamiento en columna central
+          pxOutlineRect(g, colX + 2, 88, 6, 11, '#dc2626', '#141820');
+          pxRect(g, colX + 3, 91, 4, 2, '#ffffff');
+          pxRect(g, colX + 4, 86, 2, 2, '#141820');
+        }
+      }
+    }
+
+    // =========================================================================
+    // SEGUNDO PLANO EN FUNCIONAMIENTO: RESBALADILLA, OPERADOR INYECTANDO Y BANDA INFEED 6
+    // =========================================================================
+    function drawBackgroundInfeed6() {
+      // 1. RESBALADILLA (TOBOGÁN) COMPLETA DE LA LÍNEA TRASERA
+      // Estructura metálica inferior de soporte
+      pxRect(g, 103, 106, 3, 26, '#141820');
+      pxRect(g, 115, 116, 3, 18, '#141820');
+
+      // Pared lateral lejana de la resbaladilla
+      pxPoly(g, [[98, 76], [116, 76], [141, 125], [125, 125]], '#353e33', '#141820');
+      // Rampa inclinada verde-olivo con marcas de deslizamiento
+      pxPoly(g, [[98, 83], [115, 81], [140, 127], [119, 129]], '#495446', '#141820');
+      pxLine(g, 104, 91, 127, 125, '#606d5c', 1);
+      pxLine(g, 111, 90, 134, 124, '#363f34', 1);
+
+      // Paquete deslizándose por la resbaladilla trasera hacia la mesa
+      if (state.bgChuteBag.wait <= 0) {
+        const bt = state.bgChuteBag.t;
+        const sbx = Math.round(106 + bt * 20);
+        const sby = Math.round(89 + bt * 31);
+        drawDetailedBag(g, sbx, sby, 12, 7, state.bgChuteBag.kind);
+      }
+
+      // Marco tubular superior + torreta verde + cortinas hawaianas de PVC translúcido
+      pxRect(g, 110, 64, 2, 8, '#141820');
+      pxRect(g, 110, 65, 2, 2, '#4ade80');
+      pxDither(g, 108, 64, 6, 4, '#86efac', null, 2);
+
+      pxLine(g, 99, 71, 122, 76, '#141820', 2);
+      pxLine(g, 99, 71, 99, 95, '#141820', 2);
+      pxLine(g, 122, 76, 122, 102, '#141820', 2);
+      for (let sx = 101; sx <= 117; sx += 4) {
+        const sy = 72 + Math.round((sx - 99) * 0.22);
+        // Placa superior remachada
+        pxOutlineRect(g, sx, sy, 3, 3, '#cbd5e1', '#1e293b');
+        pxRect(g, sx + 1, sy + 1, 1, 1, '#d4b483');
+        // Tira de PVC transparente con reflejos 16-bit
+        pxDither(g, sx, sy + 3, 3, 19, '#e2e8f0', null, 2);
+        pxLine(g, sx + 1, sy + 4, sx + 1, sy + 20, '#ffffff', 1);
+      }
+
+      // Pared frontal de la resbaladilla con ceja de aluminio remachada y botonera
+      pxPoly(g, [[97, 89], [120, 127], [120, 134], [97, 100]], '#566253', '#141820');
+      pxLine(g, 97, 88, 120, 126, '#aeb9c7', 1);
+      for (let rv = 100; rv < 119; rv += 5) {
+        pxRect(g, rv, 88 + Math.round((rv - 97) * 1.65), 1, 1, '#f8fafc');
+      }
+      bevelPanel(g, 98, 99, 5, 8, '#94a3b8', '#e2e8f0', '#475569', false);
+      pxRect(g, 100, 101, 2, 2, '#dc2626');
+      pxRect(g, 100, 104, 1, 1, '#facc15');
+
+      // 2. MESA METÁLICA TRASERA CON ACUMULACIÓN DE PAQUETES
+      pxPoly(g, [[119, 126], [146, 125], [150, 132], [120, 134]], '#465143', '#141820');
+      pxRect(g, 120, 133, 30, 3, '#2b3329');
+      pxRect(g, 122, 136, 3, 13, '#141820');
+      pxRect(g, 144, 136, 3, 13, '#141820');
+
+      drawDetailedBag(g, 123, 118, 12, 7, 'bagYellow');
+      drawDetailedBag(g, 133, 118, 11, 7, 'boxKraft');
+      drawDetailedBag(g, 121, 122, 13, 7, 'bagYellow');
+      drawDetailedBag(g, 131, 122, 13, 7, 'bagYellow');
+
+      // 3. COMPAÑERO ANIMADO TOMANDO PAQUETES E INYECTÁNDOLOS A LA BANDA TRASERA
+      const ph = state.bgInjectPhase;
+      // ph: 0..0.35 toma de la mesa (izq), 0.35..0.72 gira e inyecta en banda (der), 0.72..1 regresa
+      let leanX = 0;
+      let lookRight = true;
+      if (ph < 0.35) {
+        leanX = -1;
+        lookRight = false;
+      } else if (ph < 0.75) {
+        leanX = 1;
+        lookRight = true;
+      }
+      const wx = 148 + leanX;
+      const wy = 110 + (ph > 0.3 && ph < 0.72 ? 0 : 1);
+
+      // Botas y pantalón caqui
+      pxRect(g, 148, 143, 4, 3, '#141820');
+      pxRect(g, 153, 143, 4, 3, '#141820');
+      pxOutlineRect(g, 148, 131, 4, 13, '#b59268', '#141820');
+      pxOutlineRect(g, 152, 131, 4, 13, '#9c7b54', '#141820');
+
+      // Playera negra "Hola, llegué!" con estampado amarillo
+      pxOutlineRect(g, wx, wy + 9, 9, 13, '#18181b', '#090d16');
+      pxRect(g, wx + 2, wy + 12, 5, 2, '#ffe600');
+      pxRect(g, wx + 3, wy + 15, 3, 1, '#ffe600');
+
+      // Cabeza y cabello en 16-bit girando según la acción de inyección
+      pxOutlineRect(g, wx + 1, wy + 2, 7, 7, '#e8b48a', '#141820');
+      pxOutlineRect(g, wx + 1, wy, 7, 3, '#111827', '#090d16');
+      if (lookRight) {
+        pxRect(g, wx + 4, wy + 4, 1, 2, '#141820');
+        pxRect(g, wx + 6, wy + 4, 1, 2, '#141820');
+      } else {
+        pxRect(g, wx + 2, wy + 4, 1, 2, '#141820');
+        pxRect(g, wx + 4, wy + 4, 1, 2, '#141820');
+      }
+
+      // Brazos articulados y paquete en manos durante la transferencia mesa -> banda
+      if (ph < 0.35) {
+        // Extendiendo brazos hacia el montículo de la mesa
+        pxOutlineRect(g, wx - 3, wy + 11, 4, 5, '#e8b48a', '#141820');
+        if (ph >= 0.14) {
+          drawDetailedBag(g, wx - 9, wy + 10, 12, 7, state.bgCarryKind);
+        }
+      } else if (ph < 0.70) {
+        // Girando e inyectando el paquete sobre el inicio de la banda trasera
+        const pushT = (ph - 0.35) / 0.35;
+        const hx = Math.round(wx - 4 + pushT * 13);
+        const hy = Math.round(wy + 9 + pushT * 2);
+        pxOutlineRect(g, wx + 7, wy + 11, 5, 4, '#e8b48a', '#141820');
+        drawDetailedBag(g, hx, hy, 12, 7, state.bgCarryKind);
+      } else {
+        // Regresando brazos tras soltar el paquete en la banda
+        pxOutlineRect(g, wx + 6, wy + 11, 4, 5, '#d8965c', '#141820');
+      }
+
+      // 4. BANDA TRASERA EN MOVIMIENTO CONTINUO HACIA INFEED 6
+      for (const lx of [157, 177, 195]) {
+        pxRect(g, lx, 135, 3, 14, '#141820');
+        pxRect(g, lx - 1, 148, 5, 2, '#475569');
+      }
+
+      // Pequeña terminal HMI blanca de la línea trasera
+      pxRect(g, 181, 122, 2, 5, '#334155');
+      bevelPanel(g, 176, 114, 12, 9, '#e2e8f0', '#ffffff', '#64748b', false);
+      pxRect(g, 178, 116, 8, 5, '#0369a1');
+      pxRect(g, 179, 118, 5, 1, '#4ade80');
+
+      // Riel trasero y superficie animada de la banda (x = 150 .. 200)
+      pxRect(g, 151, 125, 49, 2, '#64748b');
+      pxPoly(g, [[151, 127], [200, 127], [202, 133], [149, 133]], '#232a34', '#141820');
+      pxLine(g, 154, 128, 160, 132, '#cbd5e1', 1);
+
+      const bgShift = Math.floor(state.bgBeltOffset) % 10;
+      for (let bx = 154 + bgShift; bx < 199; bx += 10) {
+        pxLine(g, bx, 128, bx - 3, 132, '#384352', 1);
+      }
+
+      // Bastidor metálico frontal de la banda trasera
+      bevelPanel(g, 149, 133, 52, 5, '#2a3340', '#58667a', '#131820', false);
+      pxRect(g, 166, 135, 6, 2, '#fde047');
+      pxRect(g, 186, 135, 5, 2, '#f8fafc');
+
+      // Paquetes circulando sobre el tramo recto de la banda trasera
+      for (const bp of state.bgBeltPackets) {
+        if (bp.x < 198) {
+          drawDetailedBag(g, bp.x, 121, 12, 7, bp.kind);
+        }
+      }
+    }
+
+    // =========================================================================
+    // CROSS-BELT SORTER Y JAULA AMARILLA 3D CON NICHOS INFEED 6 E INFEED 5
+    // =========================================================================
+    function drawWireMeshPanel16(x0, y0, x1, y1) {
+      // Travesaños negros del bastidor
+      pxLine(g, x0, y0, x1, y0, '#141820', 2);
+      const midY = Math.round((y0 + y1) * 0.48);
+      pxLine(g, x0, midY, x1, midY, '#141820', 1);
+      pxLine(g, x0, y1 - 3, x1, y1 - 3, '#141820', 1);
+
+      // Retícula pixelada de malla negra que permite ver el Sorter adentro
+      const minX = Math.min(x0, x1);
+      const maxX = Math.max(x0, x1);
+      for (let mx = minX + 3; mx < maxX; mx += 4) {
+        const t = (mx - minX) / Math.max(1, maxX - minX);
+        const topY = Math.round(y0 + 2);
+        const botY = Math.round(y1 - 3);
+        for (let my = topY; my < botY; my += 2) {
+          g.fillStyle = '#11161f';
+          g.fillRect(mx, my, 1, 1);
+        }
+        void t;
+      }
+      for (let my = y0 + 5; my < y1 - 3; my += 5) {
+        for (let mx = minX + 1; mx < maxX; mx += 2) {
+          g.fillStyle = '#181f2b';
+          g.fillRect(mx, my, 1, 1);
+        }
+      }
+    }
+
+    function drawYellowPost16(x, yTop, yBot) {
+      const h = yBot - yTop;
+      pxRect(g, x, yTop, 5, h, '#141820');
+      pxRect(g, x + 1, yTop + 1, 3, h - 2, '#ffe600');
+      pxRect(g, x + 1, yTop + 1, 1, h - 2, '#fff799');
+      pxRect(g, x + 3, yTop + 1, 1, h - 2, '#ca8a04');
+      // Placa base atornillada a la rejilla
+      pxOutlineRect(g, x - 1, yBot - 2, 7, 3, '#334155', '#0f131a');
+    }
+
+    function drawInfeedSign16(x, y, labelText) {
+      // Cartel amarillo oficial con texto negro pixel-art y emblema circular Meli
+      bevelPanel(g, x, y, 42, 14, '#ffe600', '#fff799', '#ca8a04', false);
+      drawPixelText(g, labelText, x + 3, y + 5, '#141820');
+      pxDisk(g, x + 36, y + 7, 3, '#ffe600', '#2d3277');
+      pxRect(g, x + 35, y + 7, 3, 1, '#2d3277');
+    }
+
+    function drawSorterAndCage() {
+      // Sombra del Cross-Belt Sorter sobre la rejilla
+      pxRect(g, 198, 150, 282, 4, '#0f141d');
+
+      // 1. CROSS-BELT SORTER CORRIENDO HACIA LA IZQUIERDA (DENTRO DE LA JAULA)
+      bevelPanel(g, 200, 120, 280, 31, '#1d2826', '#475569', '#0c1211', true);
+      pxRect(g, 201, 118, 279, 3, '#94a3b8'); // riel guía aluminio
+
+      // Gabinetes inferiores verde-gris oscuro con stickers técnicos y LEDs verdes (foto 2)
+      for (let gx = 206; gx < 474; gx += 26) {
+        bevelPanel(g, gx, 132, 22, 16, '#131c1a', '#2c3d3a', '#090d0c', false);
+        pxRect(g, gx + 3, 135, 7, 3, '#e2e8f0');
+        pxRect(g, gx + 12, 136, 6, 1, '#eab308');
+        pxRect(g, gx + 17, 143, 2, 2, '#22c55e');
+      }
+
+      // Carros / celdas Cross-Belt desplazándose hacia la izquierda
+      const cellW = 22;
+      const shift = Math.floor(state.sorterOffset) % cellW;
+      for (let x = 202 - shift; x < 478; x += cellW) {
+        const cx = Math.max(202, x);
+        const cw = Math.min(cellW - 2, 478 - cx);
+        if (cw <= 5) continue;
+        pxPoly(g, [[cx + 2, 119], [cx + cw, 119], [cx + cw - 2, 128], [cx, 128]], '#2d3642', '#0f172a');
+        pxRect(g, cx + 1, 128, cw - 2, 2, '#cbd5e1');
+
+        const idx = Math.abs(Math.floor((x + state.sorterOffset) / cellW));
+        if (cw >= 16) {
+          if (idx % 3 === 0) {
+            drawDetailedBag(g, cx + 2, 113, 14, 10, 'bagYellow');
+          } else if (idx % 4 === 0) {
+            drawDetailedBag(g, cx + 3, 112, 13, 11, 'boxKraft');
+          } else if (idx % 7 === 0) {
+            drawDetailedBag(g, cx + 3, 113, 13, 10, 'autoSolar');
+          }
+        }
+      }
+
+      // Paquetes inyectados por el jugador ya corriendo sobre el Sorter hacia la izquierda
+      for (const pkt of state.injectedPackets) {
+        drawDetailedBag(g, pkt.x, pkt.y - 8, 16, 11, pkt.kind || 'bagYellow');
+      }
+
+      // 1B. TRAMO FINAL ANGULADO DE LA BANDA TRASERA ENTRANDO A INFEED 6
+      pxPoly(g, [
+        [198, 127], [228, 119], [236, 123], [202, 133]
+      ], '#232a34', '#141820');
+      pxLine(g, 198, 126, 228, 118, '#94a3b8', 1);
+      pxLine(g, 202, 133, 236, 123, '#475569', 1);
+      for (const bp of state.bgBeltPackets) {
+        if (bp.x >= 198) {
+          const t6 = Math.min(1, (bp.x - 198) / 30);
+          const by6 = Math.round(121 - t6 * 8);
+          drawDetailedBag(g, bp.x, by6, 12, 7, bp.kind);
+        }
+      }
+
+      // 2. TRAMO FINAL ANGULADO DE NUESTRA BANDA ENTRANDO AL NICHO DE INFEED 5 (FOTO 2)
+      // Se dibuja justo entrando en la boca de la jaula para integrarse en 3D real
+      pxPoly(g, [
+        [346, 146], [408, 122], [430, 127], [364, 157]
+      ], '#232a34', '#141820');
+      // Rieles metálicos laterales del tramo angulado
+      pxLine(g, 346, 145, 408, 121, '#94a3b8', 2);
+      pxLine(g, 364, 157, 430, 127, '#475569', 2);
+      // Rodillos / costuras en perspectiva sobre el tramo diagonal
+      for (let s = 0; s < 4; s++) {
+        const prog = ((s * 0.25) + (state.beltOffset * 0.012)) % 1;
+        const lx0 = Math.round(350 + prog * 56);
+        const ly0 = Math.round(146 - prog * 23);
+        pxLine(g, lx0, ly0, lx0 + 14, ly0 + 7, '#384352', 1);
+      }
+      // Paquetes subiendo por el tramo angulado rumbo al Sorter
+      for (const mp of state.mergingPackets) {
+        const mx = Math.round(344 + mp.t * 68);
+        const my = Math.round(140 - mp.t * 24);
+        drawDetailedBag(g, mx, my, 20, 12, mp.kind);
+      }
+
+      // 3. JAULA PERIMETRAL AMARILLA Y NEGRA EN 3D CON NICHOS REALES (FOTO 2 Y 3)
+      // A) Nicho trasero izquierdo: INFEED 6 (x = 198 .. 252)
+      drawWireMeshPanel16(202, 99, 250, 148);
+      drawYellowPost16(198, 97, 150);
+      drawInfeedSign16(205, 103, 'INFEED 6');
+
+      // Escalón lateral 3D que adelanta la jaula frente al Sorter (x = 250 -> 262)
+      pxLine(g, 250, 98, 262, 94, '#141820', 2);
+      pxLine(g, 250, 148, 262, 156, '#141820', 1);
+      drawYellowPost16(249, 97, 150);
+
+      // B) Frente adelantado de la jaula protegiendo el Cross-Belt Sorter (x = 262 .. 386)
+      const frontPosts = [262, 303, 344, 385];
+      for (let i = 0; i < frontPosts.length - 1; i++) {
+        drawWireMeshPanel16(frontPosts[i] + 5, 95, frontPosts[i + 1], 157);
+      }
+      for (const fp of frontPosts) {
+        drawYellowPost16(fp, 93, 158);
+      }
+
+      // C) Nicho 3D de inducción derecha: INFEED 5 (x = 385 -> 404 .. 476)
+      // Panel lateral en escorzo que mete la jaula hacia adentro formando la bahía de INFEED 5
+      pxLine(g, 389, 95, 405, 99, '#141820', 2);
+      pxLine(g, 389, 124, 405, 126, '#141820', 1);
+      for (let dx = 391; dx < 404; dx += 3) {
+        pxLine(g, dx, 97, dx, 134, '#141820', 1);
+      }
+      drawYellowPost16(404, 97, 140);
+      // Fondo del nicho INFEED 5 con su letrero amarillo encima de la boca de entrada
+      drawWireMeshPanel16(409, 99, 456, 132);
+      drawInfeedSign16(411, 103, 'INFEED 5');
+      drawYellowPost16(456, 97, 154);
+      drawWireMeshPanel16(461, 97, 479, 154);
+
+      // Torretas luminosas LED (verde brillante + módulo azul) en las esquinas de INFEED 6 e INFEED 5 (foto 2)
+      const blink = Math.sin(performance.now() * 0.007) > -0.25;
+      for (const tx of [249, 385]) {
+        pxOutlineRect(g, tx + 1, 82, 4, 12, '#1e293b', '#090d16');
+        pxRect(g, tx + 2, 84, 2, 3, blink ? '#4ade80' : '#166534');
+        pxRect(g, tx + 2, 88, 2, 3, '#38bdf8');
+        if (blink) {
+          pxDither(g, tx - 1, 82, 8, 6, '#86efac', null, 2);
+        }
+      }
+
+      // Lector óptico / fotocelda blanca junto a la boca de INFEED 5 (foto 2 y 3)
+      bevelPanel(g, 375, 136, 7, 8, '#f8fafc', '#ffffff', '#94a3b8', false);
+      pxRect(g, 377, 138, 3, 2, '#141820');
+      pxRect(g, 378, 141, 1, 1, '#22c55e');
+    }
+
+    // =========================================================================
+    // PRIMER PLANO FIEL AL SITE: TOBOGÁN, CORTINAS, MESA, BANDA, HMI Y PEDESTALES
+    // =========================================================================
+    function drawStationAndBelt() {
+      // 1. CONTENEDOR NEGRO "PRODUCTO NO SORTEABLE" A LA IZQUIERDA EN LA REJILLA (FOTO 1)
+      pxPoly(g, [[2, 178], [56, 178], [62, 215], [0, 215]], '#141922', '#090c10');
+      pxPoly(g, [[5, 181], [53, 181], [56, 193], [3, 193]], '#090c10', '#27303f');
+      // Paquetes rechazados cayendo en arco al contenedor negro
+      for (const rp of state.rejectedPackets) {
+        const rx = Math.round(rp.x * (1 - rp.t) + 22 * rp.t);
+        const ry = Math.round(rp.y * (1 - rp.t) + 182 * rp.t - Math.sin(rp.t * Math.PI) * 24);
+        drawDetailedBag(g, rx, ry, 22, 13, rp.kind);
+      }
+      // Rótulo amarillo estencilado "NO SORTEABLE" en el frente del contenedor
+      pxOutlineRect(g, 6, 197, 50, 12, '#eab308', '#090c10');
+      drawPixelText(g, 'NO SORTEABLE', 8, 201, '#141820');
+
+      // 2. GRAN TOBOGÁN METÁLICO (CHUTE) CON CORTINAS TRANSPARENTES Y BOTONERA (FOTOS 1, 3 Y 4)
+      // Pared lateral lejana del tobogán
+      pxPoly(g, [[0, 66], [34, 66], [84, 144], [52, 144]], '#394237', '#141820');
+      // Rampa inclinada verde-olivo grisáceo industrial con marcas de deslizamiento
+      pxPoly(g, [[0, 80], [32, 76], [82, 148], [22, 154]], '#4b5648', '#141820');
+      pxLine(g, 10, 96, 56, 144, '#626f5e', 1);
+      pxLine(g, 20, 94, 66, 142, '#353d33', 1);
+      // Bolsa amarilla asomándose tras las cortinas en la rampa (como en foto 3)
+      drawDetailedBag(g, 24, 114, 18, 11, 'bagYellow');
+
+      // Paquetes deslizándose por la parte alta de la resbaladilla (detrás de las cortinas PVC)
+      for (const cb of state.fgChuteBags) {
+        if (cb.t <= 0.48) {
+          const laneX = cb.lane * 11;
+          const bx = Math.round(8 + laneX + cb.t * 36);
+          const by = Math.round(78 + cb.t * 54);
+          drawDetailedBag(g, bx, by, 18, 11, cb.kind);
+        }
+      }
+
+      // Marco tubular negro superior + Cortinas hawaianas de PVC transparente con brillos 16-bit y placas remachadas
+      pxLine(g, 6, 60, 46, 70, '#141820', 3);
+      pxLine(g, 46, 70, 46, 114, '#141820', 2);
+      pxLine(g, 6, 60, 6, 104, '#141820', 2);
+      for (let sx = 9; sx < 44; sx += 5) {
+        const sy = 62 + Math.round((sx - 6) * 0.24);
+        // Placa metálica dorada/acero superior con remaches (foto 1)
+        pxOutlineRect(g, sx - 1, sy, 5, 5, '#cbd5e1', '#1e293b');
+        pxRect(g, sx, sy + 2, 3, 2, '#d4b483');
+        // Tira translúcida de PVC con reflejos blancos pixelados
+        pxDither(g, sx, sy + 5, 4, 34, '#e2e8f0', null, 2);
+        pxLine(g, sx + 1, sy + 6, sx, sy + 36, '#ffffff', 1);
+        pxLine(g, sx + 3, sy + 9, sx + 3, sy + 34, '#94a3b8', 1);
+      }
+
+      // Paquetes saliendo de las cortinas y bajando hacia la mesa (mucho mayor flujo en hora CPT)
+      for (const cb of state.fgChuteBags) {
+        if (cb.t > 0.48) {
+          const laneX = cb.lane * 11;
+          const bx = Math.round(8 + laneX + cb.t * 36);
+          const by = Math.round(78 + cb.t * 54);
+          drawDetailedBag(g, bx, by, 19, 11, cb.kind);
+        }
+      }
+
+      // Saturación extra en boca de resbaladilla durante hora pico CPT
+      if (state.cptRush && state.cptRush.active) {
+        drawDetailedBag(g, 16, 119, 19, 11, 'boxMeli');
+        drawDetailedBag(g, 33, 117, 19, 11, 'bagYellow');
+        drawDetailedBag(g, 23, 126, 20, 12, 'bagYellow');
+        drawDetailedBag(g, 43, 124, 18, 11, 'boxKraft');
+      }
+
+      // Pared frontal del tobogán con ceja metálica atornillada (foto 4)
+      pxPoly(g, [[0, 94], [28, 148], [28, 162], [0, 112]], '#586455', '#141820');
+      pxLine(g, 0, 93, 28, 147, '#aeb9c7', 2);
+      for (let rv = 4; rv < 26; rv += 6) {
+        pxRect(g, rv, 93 + Math.round(rv * 1.9), 2, 2, '#f8fafc');
+      }
+      // Botonera gris en el poste izquierdo del tobogán (foto 1: paro rojo, botón amarillo, botón negro)
+      bevelPanel(g, 2, 114, 9, 15, '#94a3b8', '#e2e8f0', '#475569', false);
+      pxDisk(g, 6, 118, 2, '#dc2626', '#450a0a');
+      pxRect(g, 5, 122, 2, 2, '#facc15');
+      pxRect(g, 5, 125, 2, 2, '#141820');
+
+      // 3. MESA METÁLICA PLANA DE RECEPCIÓN CON MONTAÑA DE BOLSAS MELI Y CAJAS (FOTOS 1 Y 2)
+      pxPoly(g, [[16, 146], [84, 142], [96, 164], [20, 170]], '#465143', '#141820');
+      pxPoly(g, [[20, 170], [96, 164], [96, 171], [20, 177]], '#2c342a', '#141820');
+      // Patas de acero de la mesa
+      pxRect(g, 24, 176, 4, 34, '#141820');
+      pxRect(g, 74, 171, 4, 34, '#141820');
+
+      // Montículo abundante de bolsas amarillas Meli y cajas meli+ acumuladas al pie del tobogán
+      const tablePile = [
+        { x: 26, y: 133, w: 18, h: 11, k: 'bagYellow' },
+        { x: 43, y: 131, w: 19, h: 11, k: 'bagYellow' },
+        { x: 59, y: 134, w: 17, h: 11, k: 'boxKraft' },
+        { x: 20, y: 142, w: 20, h: 12, k: 'bagYellow' },
+        { x: 38, y: 139, w: 20, h: 12, k: 'bagYellow' },
+        { x: 56, y: 142, w: 19, h: 11, k: 'bagYellow' },
+        { x: 28, y: 149, w: 21, h: 12, k: 'bagYellow' },
+        { x: 48, y: 148, w: 19, h: 12, k: 'boxMeli' },
+        { x: 38, y: 154, w: 22, h: 12, k: 'bagYellow' }
+      ];
+      for (const item of tablePile) {
+        drawDetailedBag(g, item.x, item.y, item.w, item.h, item.k);
+      }
+
+      // Montaña adicional de volumen acumulado en la mesa cuando entra un pico CPT
+      if (state.cptRush && state.cptRush.active) {
+        const cptPile = [
+          { x: 22, y: 124, w: 19, h: 11, k: 'bagYellow' },
+          { x: 39, y: 122, w: 20, h: 12, k: 'boxMeli' },
+          { x: 56, y: 126, w: 18, h: 11, k: 'bagYellow' },
+          { x: 31, y: 130, w: 21, h: 12, k: 'bagYellow' },
+          { x: 50, y: 131, w: 19, h: 11, k: 'autoSolar' },
+          { x: 64, y: 146, w: 20, h: 12, k: 'bagYellow' }
+        ];
+        for (const extra of cptPile) {
+          drawDetailedBag(g, extra.x, extra.y, extra.w, extra.h, extra.k);
+        }
+      }
+
+      // 4. OPERADOR 16-BIT JUNTO A LA UNIÓN MESA-BANDA
+      drawPixelOperator(g, 92, 126);
+
+      // 5. BANDA TRANSPORTADORA DE INDUCCIÓN EN PERSPECTIVA 3D + HMI + MOTOR INFERIOR
+      // Patas H metálicas atornilladas a la rejilla
+      for (const lx of [104, 166, 232, 298, 354]) {
+        pxOutlineRect(g, lx, 168, 5, 42, '#1e242d', '#0b0e14');
+        pxRect(g, lx + 1, 169, 1, 40, '#475569');
+        pxOutlineRect(g, lx - 2, 208, 9, 3, '#64748b', '#0b0e14');
+      }
+
+      // Motor reductor aletado, gabinete eléctrico y conduit naranja bajo la banda
+      bevelPanel(g, 192, 176, 26, 16, '#475569', '#94a3b8', '#1e293b', true);
+      for (let fy = 179; fy < 190; fy += 2) {
+        pxRect(g, 195, fy, 20, 1, '#141820');
+      }
+      bevelPanel(g, 220, 175, 16, 14, '#cbd5e1', '#ffffff', '#64748b', false);
+      pxLine(g, 218, 189, 250, 197, '#f97316', 2);
+
+      // Pantalla táctil HMI blanca en brazo soporte detrás del riel de la banda (foto 4)
+      pxOutlineRect(g, 246, 136, 4, 12, '#334155', '#141820');
+      bevelPanel(g, 237, 122, 22, 15, '#e2e8f0', '#ffffff', '#64748b', false);
+      pxRect(g, 240, 125, 16, 9, '#0369a1');
+      pxRect(g, 242, 127, 8, 2, '#bae6fd');
+      pxRect(g, 242, 130, 12, 2, '#4ade80');
+
+      // Riel guía trasero de aluminio
+      pxOutlineRect(g, 96, 143, 256, 4, '#64748b', '#141820');
+      pxRect(g, 97, 144, 254, 1, '#cbd5e1');
+
+      // Superficie oscura mate de la banda transportadora (x = 94 .. 364)
+      pxPoly(g, [[96, 146], [350, 146], [364, 157], [90, 157]], '#242a33', '#141820');
+      // Líneas blancas guía en el cabezal de entrada
+      pxLine(g, 100, 147, 118, 156, '#f8fafc', 1);
+      pxLine(g, 106, 147, 124, 156, '#94a3b8', 1);
+
+      // Textura animada de segmentos de la banda corriendo hacia INFEED 5
+      const bShift = Math.floor(state.beltOffset) % 18;
+      for (let bx = 100 + bShift; bx < 352; bx += 18) {
+        pxLine(g, bx, 147, bx - 5, 156, '#343d4b', 1);
+      }
+
+      // Bastidor frontal de acero con pernos, chumaceras y etiquetas blancas de activo (fotos 2, 3 y 4)
+      bevelPanel(g, 90, 157, 275, 12, '#2a3340', '#58667a', '#131820', true);
+      pxOutlineRect(g, 142, 160, 14, 5, '#f8fafc', '#141820');
+      pxRect(g, 144, 162, 5, 1, '#dc2626');
+      pxOutlineRect(g, 268, 160, 16, 5, '#fde047', '#141820');
+      pxOutlineRect(g, 332, 159, 10, 6, '#94a3b8', '#141820');
+
+      // 6. DOBLE PEDESTAL FRONTAL CON PARO DE EMERGENCIA AMARILLO Y CAJA BLANCA (EXACTO A FOTO 2)
+      // Pedestal izquierdo (E-Stop amarillo inclinado con hongo rojo)
+      pxOutlineRect(g, 76, 173, 7, 42, '#222831', '#0b0e14');
+      pxPoly(g, [[72, 166], [83, 163], [86, 171], [75, 173]], '#ffe600', '#141820');
+      pxDisk(g, 79, 167, 3, '#dc2626', '#450a0a');
+      // Pedestal derecho (botonera blanca + etiqueta blanca vertical en el poste)
+      pxOutlineRect(g, 85, 174, 8, 41, '#272f3a', '#0b0e14');
+      pxRect(g, 87, 182, 4, 6, '#f8fafc'); // sticker código de barras en el poste
+      bevelPanel(g, 84, 166, 11, 9, '#f1f5f9', '#ffffff', '#94a3b8', false);
+      pxDisk(g, 89, 170, 2, '#334155', '#0f172a');
+
+      // 7. PAQUETE ACTIVO SOBRE LA BANDA EN 16-BIT
+      if (state.currentProduct) {
+        const prod = state.currentProduct;
+        const px = Math.round(118 + state.productProgress * 206);
+        const py = 136;
+        drawDetailedBag(g, px, py, 34, 19, prod.kind);
+      }
+    }
+
+    function drawVestAnimation() {
+      if (state.vestAnimTimer <= 0) return;
+      const t = state.vestAnimTimer;
+      const alpha = Math.min(1, t * 1.2);
+      const pulse = Math.round(Math.sin(t * 9) * 2);
+      const vx = 196;
+      const vy = 36 + pulse;
+
+      g.save();
+      g.globalAlpha = alpha;
+
+      // Halo 16-bit y marco del Chaleco MULTIPLICADOR (mismo azul celeste y cintas lima/plata que TRAINING)
+      pxDither(g, vx - 8, vy - 5, 104, 46, '#38bdf8', null, 2);
+      bevelPanel(g, vx, vy, 88, 36, '#0f172a', '#38bdf8', '#0369a1', true);
+      pxRect(g, vx + 1, vy + 1, 86, 2, '#38bdf8');
+
+      // Sprite 16-bit del chaleco celeste con reflejantes lima/plata (sin ponérselo al operador)
+      pxOutlineRect(g, vx + 8, vy + 7, 11, 22, '#38bdf8', '#082f49');
+      pxOutlineRect(g, vx + 23, vy + 7, 11, 22, '#38bdf8', '#082f49');
+      pxRect(g, vx + 17, vy + 8, 8, 5, '#0284c7');
+      // Cintas reflejantes verticales y horizontales estilo chaleco TRAINING (foto 2)
+      pxRect(g, vx + 11, vy + 8, 3, 12, '#bef264');
+      pxRect(g, vx + 27, vy + 8, 3, 12, '#bef264');
+      pxRect(g, vx + 9, vy + 18, 24, 3, '#bef264');
+      pxRect(g, vx + 9, vy + 19, 24, 1, '#f8fafc');
+      pxRect(g, vx + 9, vy + 24, 24, 2, '#bef264');
+
+      drawPixelText(g, 'CPT X2', vx + 40, vy + 11, '#fde047');
+      drawPixelText(g, '30S BONUS', vx + 40, vy + 21, '#e0f2fe');
+
+      g.restore();
+    }
+
+    function renderFrame() {
+      if (staticArchCanvas) {
+        g.drawImage(staticArchCanvas, 0, 0);
+      }
+      drawMezzanine();
+      drawBackgroundInfeed6();
+      drawSorterAndCage();
+      drawStationAndBelt();
+      drawAtGuy(g);
+      drawTrainersCameo(g);
+      drawVestAnimation();
+
+      // Escalado entero 2X pixel-perfect (480x216 -> 960x432) para nitidez 16-bit pura
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(fb, 0, 0, canvas.width, canvas.height);
+
+      // Banner superior en vivo durante Hora Pico CPT con barra de progreso para superarlo
+      if (state.phase === 'playing' && state.cptRush && state.cptRush.active) {
+        const shNow = SHIFTS[state.shiftId];
+        const totalSpan = Math.max(1, state.cptRush.targetMin - state.cptRush.startMin);
+        const progress = Math.max(0, Math.min(1, (state.clockMin - state.cptRush.startMin) / totalSpan));
+        const remSec = Math.max(1, Math.ceil((state.cptRush.targetMin - state.clockMin) / getShiftClockRate(shNow)));
+        const pulseOn = Math.sin(performance.now() * 0.012) > 0;
+
+        const bw = 410;
+        const bh = 36;
+        const bx = Math.round((canvas.width - bw) / 2);
+        const by = 10;
+
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = pulseOn ? '#f59e0b' : '#ef4444';
+        ctx.fillRect(bx, by, bw, 4);
+
+        // Barra de avance para superar el corte del CPT
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(bx + 12, by + 25, bw - 24, 6);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(bx + 12, by + 25, Math.round((bw - 24) * progress), 6);
+
+        ctx.font = '900 13px Inter, sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🚨 PICO CPT ${state.cptRush.label} · +VOLUMEN +VELOCIDAD (${remSec}s)`, bx + bw / 2, by + 14);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
+
+      // Globo de texto de los entrenadores de TRAINING ("Chicos, recuerden los productos NO SORTEABLES")
+      if (state.trainers && state.trainers.active && state.trainers.x > -10 && state.trainers.x < FB_W - 4) {
+        const headX2 = Math.round((state.trainers.x + 11) * SCALE);
+        const headY2 = Math.round((state.trainers.memberIdx === 0 ? 158 : 145) * SCALE);
+
+        ctx.font = '800 13px Inter, sans-serif';
+        const tw = Math.ceil(ctx.measureText(TRAINING_PHRASE).width);
+        const bw = tw + 24;
+        const bh = 28;
+        const bx = Math.max(8, Math.min(canvas.width - bw - 8, Math.round(headX2 - bw / 2)));
+        const by = headY2 - bh - 10;
+        const tailX = Math.max(bx + 12, Math.min(bx + bw - 12, headX2));
+
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.45)';
+        ctx.fillRect(bx + 2, by + 3, bw + 2, bh + 2);
+        ctx.fillStyle = '#141820';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillStyle = '#fffef7';
+        ctx.fillRect(bx, by, bw, bh);
+        // Franja superior celeste TRAINING + lima reflejante
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(bx, by, bw, 4);
+        ctx.fillStyle = '#bef264';
+        ctx.fillRect(bx, by + 4, bw, 2);
+
+        ctx.fillStyle = '#141820';
+        ctx.fillRect(tailX - 6, by + bh, 12, 4);
+        ctx.fillRect(tailX - 4, by + bh + 4, 8, 3);
+        ctx.fillRect(tailX - 2, by + bh + 7, 4, 2);
+        ctx.fillStyle = '#fffef7';
+        ctx.fillRect(tailX - 4, by + bh - 1, 8, 4);
+        ctx.fillRect(tailX - 2, by + bh + 3, 4, 3);
+
+        ctx.fillStyle = '#111827';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(TRAINING_PHRASE, bx + bw / 2, by + bh / 2 + 3);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
+
+      // Globo de texto del compañero ("Cuiden el AT" / "Cuiden el activo Fijo")
+      if (state.atGuy && state.atGuy.active && state.atGuy.x > -10 && state.atGuy.x < FB_W - 4) {
+        const phrase = AT_GUY_PHRASES[state.atGuy.phraseIdx % AT_GUY_PHRASES.length];
+        const headX2 = Math.round((state.atGuy.x + 11) * SCALE);
+        const headY2 = Math.round(145 * SCALE);
+
+        ctx.font = '800 14px Inter, sans-serif';
+        const tw = Math.ceil(ctx.measureText(phrase).width);
+        const bw = tw + 24;
+        const bh = 28;
+        const bx = Math.max(8, Math.min(canvas.width - bw - 8, Math.round(headX2 - bw / 2)));
+        const by = headY2 - bh - 10;
+        const tailX = Math.max(bx + 12, Math.min(bx + bw - 12, headX2));
+
+        // Sombra y borde pixelado del globo de diálogo
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.45)';
+        ctx.fillRect(bx + 2, by + 3, bw + 2, bh + 2);
+        ctx.fillStyle = '#141820';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        ctx.fillStyle = '#fffef7';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#ffe600';
+        ctx.fillRect(bx, by, bw, 4);
+
+        // Pico del globo apuntando al personaje
+        ctx.fillStyle = '#141820';
+        ctx.fillRect(tailX - 6, by + bh, 12, 4);
+        ctx.fillRect(tailX - 4, by + bh + 4, 8, 3);
+        ctx.fillRect(tailX - 2, by + bh + 7, 4, 2);
+        ctx.fillStyle = '#fffef7';
+        ctx.fillRect(tailX - 4, by + bh - 1, 8, 4);
+        ctx.fillRect(tailX - 2, by + bh + 3, 4, 3);
+
+        ctx.fillStyle = '#111827';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(phrase, bx + bw / 2, by + bh / 2 + 2);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
+
+      // Etiqueta flotante nítida sobre el paquete activo (amarillo Meli vs ROJO en No Sorteables)
+      if (state.currentProduct) {
+        const prod = state.currentProduct;
+        const px2 = Math.round((118 + state.productProgress * 206 + 17) * SCALE);
+        const py2 = Math.round(118 * SCALE);
+        ctx.font = '800 15px Inter, sans-serif';
+        const tw = Math.ceil(ctx.measureText(prod.name).width);
+        const bw = Math.max(168, tw + 30);
+        const bh = 30;
+        const bx = Math.round(px2 - bw / 2);
+        const by = py2 - bh;
+
+        // Marco pixel-art escalado a 2px para mantener coherencia 16-bit
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+        if (prod.sortable) {
+          ctx.fillStyle = '#131c2e';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = '#ffe600';
+          ctx.fillRect(bx, by, bw, 4);
+          ctx.fillStyle = '#f8fafc';
+        } else {
+          ctx.fillStyle = '#7f1d1d';
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(bx, by, bw, 4);
+          ctx.fillRect(bx, by + bh - 2, bw, 2);
+          ctx.fillStyle = '#fef2f2';
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(prod.name, bx + bw / 2, by + bh / 2 + 2);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
+
+      // Textos flotantes de feedback (+Puntos / ERROR)
+      for (const fbItem of state.feedbacks) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, fbItem.life);
+        const fx = Math.round(fbItem.x * SCALE);
+        const fy = Math.round(fbItem.y * SCALE);
+        ctx.font = 'bold 16px "Press Start 2P", monospace';
+        ctx.fillStyle = '#090d16';
+        ctx.fillText(fbItem.text, fx + 2, fy + 2);
+        ctx.fillStyle = fbItem.color;
+        ctx.fillText(fbItem.text, fx, fy);
+        ctx.restore();
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      if (state.phase !== 'paused') {
+        const aisleW = 32;
+        const startX = 6;
+        for (let f = 0; f < 2; f++) {
+          for (let a = 0; a < 15; a++) {
+            state.mzLights[f][a] = Math.max(0, state.mzLights[f][a] - dt * 0.72);
+          }
+        }
+
+        for (const p of state.pickers) {
+          if (p.pause > 0) {
+            p.pause = Math.max(0, p.pause - dt);
+          } else {
+            p.x += p.dir * p.speed * dt;
+            if (p.x > FB_W - 18) {
+              p.x = FB_W - 18;
+              p.dir = -1;
+            } else if (p.x < 10) {
+              p.x = 10;
+              p.dir = 1;
+            }
+          }
+
+          const curAisle = Math.max(0, Math.min(14, Math.floor((p.x + 2 - startX) / aisleW)));
+          state.mzLights[p.floor][curAisle] = 1.0;
+
+          // Pequeña parada ocasional de picking al llegar al centro de un nuevo pasillo
+          const aisleCenter = startX + curAisle * aisleW + 14;
+          if (curAisle !== p.lastAisle && Math.abs(p.x - aisleCenter) < 2.5) {
+            p.lastAisle = curAisle;
+            if (Math.random() < 0.28) {
+              p.pause = 0.55 + Math.random() * 0.5;
+            }
+          }
+        }
+
+        // Animación continua de la estación vecina (resbaladilla, operador inyectando y banda INFEED 6)
+        const cptActive = state.phase === 'playing' && state.cptRush && state.cptRush.active;
+        const bgMult = state.phase === 'playing' ? state.speedMult * (cptActive ? 1.38 : 1.0) : 1.0;
+        state.bgBeltOffset += dt * 28 * bgMult;
+        if (state.phase !== 'playing') {
+          state.sorterOffset += dt * 48;
+        }
+
+        // Flujo de paquetes cayendo por la resbaladilla principal (se intensifica fuerte en CPT)
+        state.fgChuteSpawnTimer -= dt;
+        if (state.fgChuteSpawnTimer <= 0) {
+          const chuteKinds = cptActive
+            ? ['bagYellow', 'bagYellow', 'boxMeli', 'bagYellow', 'boxKraft', 'autoSolar']
+            : ['bagYellow', 'bagYellow', 'boxKraft', 'boxMeli'];
+          const maxChuteBags = cptActive ? 6 : 2;
+          if (state.fgChuteBags.length < maxChuteBags) {
+            state.fgChuteBags.push({
+              t: 0,
+              lane: Math.floor(Math.random() * 3),
+              kind: chuteKinds[Math.floor(Math.random() * chuteKinds.length)]
+            });
+          }
+          state.fgChuteSpawnTimer = cptActive
+            ? (0.22 + Math.random() * 0.18)
+            : (1.25 + Math.random() * 0.9);
+        }
+        const fgSlideSpeed = cptActive ? 1.45 : 0.78;
+        for (let i = state.fgChuteBags.length - 1; i >= 0; i--) {
+          state.fgChuteBags[i].t += dt * fgSlideSpeed;
+          if (state.fgChuteBags[i].t >= 1) {
+            state.fgChuteBags.splice(i, 1);
+          }
+        }
+
+        // Bolsas cayendo periódicamente por la resbaladilla trasera
+        if (state.bgChuteBag.wait > 0) {
+          state.bgChuteBag.wait = Math.max(0, state.bgChuteBag.wait - dt);
+        } else {
+          state.bgChuteBag.t += dt * 1.15 * bgMult;
+          if (state.bgChuteBag.t >= 1) {
+            const bgKinds = ['bagYellow', 'bagYellow', 'boxKraft', 'bagBlack', 'autoSolar'];
+            state.bgChuteBag.t = 0;
+            state.bgChuteBag.wait = 0.45 + Math.random() * 0.65;
+            state.bgChuteBag.kind = bgKinds[Math.floor(Math.random() * bgKinds.length)];
+          }
+        }
+
+        // Ciclo del compañero tomando paquete de la mesa e inyectándolo a la banda trasera
+        const prevPh = state.bgInjectPhase;
+        state.bgInjectPhase += dt * 0.68 * bgMult;
+        if (prevPh < 0.70 && state.bgInjectPhase >= 0.70) {
+          state.bgBeltPackets.push({ x: 156, kind: state.bgCarryKind });
+        }
+        if (state.bgInjectPhase >= 1.0) {
+          state.bgInjectPhase -= 1.0;
+          const bgKinds = ['bagYellow', 'bagYellow', 'bagYellow', 'boxKraft', 'boxMeli', 'bagBlack', 'autoSolar'];
+          state.bgCarryKind = bgKinds[Math.floor(Math.random() * bgKinds.length)];
+        }
+
+        // Avance de paquetes por la banda trasera hasta entrar a INFEED 6 y subir al Sorter
+        for (let i = state.bgBeltPackets.length - 1; i >= 0; i--) {
+          state.bgBeltPackets[i].x += dt * 30 * bgMult;
+          if (state.bgBeltPackets[i].x >= 228) {
+            state.injectedPackets.push({ x: 228, y: 118, kind: state.bgBeltPackets[i].kind, speed: 66 });
+            state.bgBeltPackets.splice(i, 1);
+          }
+        }
+
+        // Movimiento de paquetes ya integrados sobre el Cross-Belt Sorter
+        for (let i = state.injectedPackets.length - 1; i >= 0; i--) {
+          state.injectedPackets[i].x -= dt * state.injectedPackets[i].speed;
+          if (state.injectedPackets[i].x < 202) state.injectedPackets.splice(i, 1);
+        }
+
+        // Aparición periódica del compañero diciendo "Cuiden el AT" / "Cuiden el activo Fijo"
+        const guy = state.atGuy;
+        if (!guy.active) {
+          guy.cooldown -= dt;
+          if (guy.cooldown <= 0) {
+            guy.active = true;
+            guy.dir = Math.random() < 0.65 ? -1 : 1;
+            guy.x = guy.dir < 0 ? FB_W + 14 : -26;
+            guy.pause = 0;
+            guy.didStop = false;
+            guy.walkTime = 0;
+          }
+        } else {
+          if (guy.pause > 0) {
+            guy.pause = Math.max(0, guy.pause - dt);
+          } else {
+            guy.walkTime += dt;
+            guy.x += guy.dir * 42 * dt;
+            // Hace una breve pausa frente a la jaula/banda para lucir el mensaje
+            if (!guy.didStop && Math.abs(guy.x - 392) < 3) {
+              guy.didStop = true;
+              guy.pause = 1.6;
+            }
+            if ((guy.dir < 0 && guy.x < -30) || (guy.dir > 0 && guy.x > FB_W + 20)) {
+              guy.active = false;
+              guy.phraseIdx = (guy.phraseIdx + 1) % AT_GUY_PHRASES.length;
+              guy.cooldown = 14 + Math.random() * 5;
+            }
+          }
+        }
+
+        // Aparición periódica de los 2 entrenadores de TRAINING con su recordatorio de NO SORTEABLES
+        const tr = state.trainers;
+        if (!tr.active) {
+          // Espera a que el compañero de AT no esté a mitad de recorrido para no encimar globos
+          if (!guy.active || guy.x < 95 || guy.x > FB_W - 70) {
+            tr.cooldown -= dt;
+          }
+          if (tr.cooldown <= 0 && !guy.active) {
+            tr.active = true;
+            tr.dir = tr.memberIdx === 0 ? 1 : -1;
+            tr.x = tr.dir > 0 ? -24 : FB_W + 14;
+            tr.pause = 0;
+            tr.didStop = false;
+            tr.walkTime = 0;
+          }
+        } else {
+          if (tr.pause > 0) {
+            tr.pause = Math.max(0, tr.pause - dt);
+          } else {
+            tr.walkTime += dt;
+            tr.x += tr.dir * 40 * dt;
+            const stopSpot = tr.memberIdx === 0 ? 172 : 352;
+            if (!tr.didStop && Math.abs(tr.x - stopSpot) < 3) {
+              tr.didStop = true;
+              tr.pause = 1.9;
+            }
+            if ((tr.dir < 0 && tr.x < -30) || (tr.dir > 0 && tr.x > FB_W + 20)) {
+              tr.active = false;
+              const justFinishedFirst = tr.memberIdx === 0;
+              tr.memberIdx = (tr.memberIdx + 1) % 2;
+              // Si acaba de pasar ella, él pasa poquito después; luego descansan unos segundos
+              tr.cooldown = justFinishedFirst ? 3.5 : (12 + Math.random() * 4);
+            }
+          }
+        }
+      }
+
+      if (state.opActionTimer > 0) {
+        state.opActionTimer = Math.max(0, state.opActionTimer - dt);
+      }
+
+      if (state.phase === 'playing') {
+        const sh = SHIFTS[state.shiftId];
+        const clockRate = getShiftClockRate(sh);
+        const prevSecFloor = Math.floor(state.elapsedSec);
+        const prevMinFloor = Math.floor(state.clockMin);
+
+        state.elapsedSec += dt;
+        state.speedMult = 1.0 + Math.min(1.35, state.elapsedSec / 110);
+
+        state.clockMin += dt * clockRate;
+
+        // Activación de la ventana de Hora Pico CPT antes de cada corte
+        if (!state.cptRush.active && state.nextCptIdx < sh.cpts.length) {
+          const targetCpt = sh.cpts[state.nextCptIdx];
+          const cptWindowMin = clockRate * CPT_RUSH_REAL_SEC;
+          const rushTriggerMin = Math.max(sh.startMin + 6, targetCpt - cptWindowMin);
+          if (state.clockMin >= rushTriggerMin && state.clockMin < targetCpt) {
+            state.cptRush = {
+              active: true,
+              startMin: state.clockMin,
+              targetMin: targetCpt,
+              label: formatClock(targetCpt)
+            };
+            state.feedbacks.push({
+              x: 156,
+              y: 108,
+              text: `¡HORA PICO CPT ${formatClock(targetCpt)}!`,
+              color: '#fbbf24',
+              life: 1.4
+            });
+            playTone(740, 0.12, 'sawtooth', 0.06);
+            setTimeout(() => playTone(880, 0.14, 'sawtooth', 0.06), 110);
+            updateHud();
+          }
+        }
+
+        // Superar el corte del CPT -> Animación del Chaleco Multiplicador y puntos x2 por 30s
+        while (state.nextCptIdx < sh.cpts.length && state.clockMin >= sh.cpts[state.nextCptIdx]) {
+          const clearedLabel = formatClock(sh.cpts[state.nextCptIdx]);
+          state.nextCptIdx += 1;
+          state.cptRush.active = false;
+          state.multiplierTimer = 30;
+          state.vestAnimTimer = 3.2;
+          state.feedbacks.push({
+            x: 148,
+            y: 108,
+            text: `¡CPT ${clearedLabel} SUPERADO! x2`,
+            color: '#38bdf8',
+            life: 1.6
+          });
+          playTone(784, 0.11, 'triangle', 0.08);
+          setTimeout(() => playTone(988, 0.11, 'triangle', 0.08), 100);
+          setTimeout(() => playTone(1175, 0.18, 'triangle', 0.09), 200);
+          updateHud();
+        }
+
+        const cptSpeedBoost = state.cptRush.active ? 1.38 : 1.0;
+        const effectiveSpeed = state.speedMult * cptSpeedBoost;
+
+        state.beltOffset += dt * 46 * effectiveSpeed;
+        state.sorterOffset += dt * 58 * effectiveSpeed;
+
+        if (state.multiplierTimer > 0) state.multiplierTimer = Math.max(0, state.multiplierTimer - dt);
+        if (state.vestAnimTimer > 0) state.vestAnimTimer = Math.max(0, state.vestAnimTimer - dt);
+
+        state.productProgress += dt * 0.24 * effectiveSpeed;
+        if (state.productProgress >= 1.0) {
+          if (state.currentProduct && state.currentProduct.sortable) {
+            state.lives -= 1;
+            state.combo = 1;
+            state.feedbacks.push({ x: 210, y: 130, text: 'ESCAPÓ -1 ❤', color: '#f87171', life: 1.0 });
+            if (state.lives <= 0) {
+              updateHud();
+              finishGame(false);
+            }
+          }
+          if (state.phase === 'playing') pickNextProduct();
+        }
+
+        // Animación de paquetes subiendo por el último tramo angulado hacia INFEED 5
+        for (let i = state.mergingPackets.length - 1; i >= 0; i--) {
+          state.mergingPackets[i].t += dt * 3.1 * effectiveSpeed;
+          if (state.mergingPackets[i].t >= 1) {
+            state.injectedPackets.push({ x: 406, y: 118, kind: state.mergingPackets[i].kind, speed: 74 });
+            state.mergingPackets.splice(i, 1);
+          }
+        }
+
+        // Animación de no sorteables cayendo al contenedor negro
+        for (let i = state.rejectedPackets.length - 1; i >= 0; i--) {
+          state.rejectedPackets[i].t += dt * 3.4;
+          if (state.rejectedPackets[i].t >= 1) {
+            state.rejectedPackets.splice(i, 1);
+          }
+        }
+
+        if (state.clockMin >= sh.endMin) {
+          state.clockMin = sh.endMin;
+          updateHud();
+          finishGame(true);
+        } else if (Math.floor(state.clockMin) !== prevMinFloor || Math.floor(state.elapsedSec) !== prevSecFloor) {
+          updateHud();
+        }
+      }
+
+      for (let i = state.feedbacks.length - 1; i >= 0; i--) {
+        state.feedbacks[i].y -= dt * 28;
+        state.feedbacks[i].life -= dt;
+        if (state.feedbacks[i].life <= 0) state.feedbacks.splice(i, 1);
+      }
+
+      renderFrame();
+      requestAnimationFrame(loop);
+    }
+
+    document.querySelectorAll('.shift-btn').forEach(btn => {
+      btn.addEventListener('click', () => setShift(btn.dataset.shift));
+    });
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('retryBtn').addEventListener('click', startGame);
+    document.getElementById('restartPauseBtn').addEventListener('click', startGame);
+    document.getElementById('pauseBtn').addEventListener('click', togglePause);
+    document.getElementById('resumeBtn').addEventListener('click', togglePause);
+    document.getElementById('menuBtn').addEventListener('click', () => {
+      state.phase = 'menu';
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('startOverlay').classList.remove('hidden');
+      updateHud();
+    });
+    document.getElementById('soundBtn').addEventListener('click', () => {
+      state.soundOn = !state.soundOn;
+      document.getElementById('soundBtn').textContent = state.soundOn ? '🔊 Sonido' : '🔇 Silencio';
+    });
+    document.getElementById('injectBtn').addEventListener('click', () => handleDecision(true));
+    document.getElementById('rejectBtn').addEventListener('click', () => handleDecision(false));
+
+    document.getElementById('scoreForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      saveLeaderboardEntry(document.getElementById('ldapInput').value);
+    });
+    document.getElementById('openRankingBtn').addEventListener('click', () => {
+      renderLeaderboards();
+      document.getElementById('rankingOverlay').classList.remove('hidden');
+    });
+    document.getElementById('closeRankingBtn').addEventListener('click', () => {
+      document.getElementById('rankingOverlay').classList.add('hidden');
+    });
+    document.getElementById('copyRankingBtn').addEventListener('click', copyRankingToClipboard);
+
+    window.addEventListener('keydown', (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleDecision(true);
+      } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleDecision(false);
+      } else if (e.key === ' ' || e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (state.phase === 'playing' || state.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+      }
+    });
+
+    pickNextProduct();
+    buildStaticArchitecture();
+    renderLeaderboards();
+    setShift('TM');
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
