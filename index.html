@@ -2,294 +2,676 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sorter Rush · Mercado Libre (64-bit)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="description" content="Sorter Rush: simulador interactivo de inducción segura al Cross-Belt Sorter, detección de productos no sorteables y operación en horas pico CPT." />
+  <meta property="og:title" content="Sorter Rush · Simulador Operativo Shipping" />
+  <meta property="og:description" content="Entrenamiento gamificado de clasificación en Sorter, turnos reales TM/TT/TN, ventanas CPT y trazabilidad de desempeño." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_MX" />
+  <title>Sorter Rush · Simulador Operativo Shipping | Mercado Libre</title>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Sorter Rush",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "es-MX",
+      "description": "Simulador web responsivo de inducción al Sorter y detección de productos no sorteables."
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <style>
+    /* =====================================================================
+       DESIGN SYSTEM TOKENS & VIEWPORT ARCHITECTURE (MOBILE / TABLET / DESKTOP)
+       ===================================================================== */
     :root {
       --meli-yellow: #ffe600;
+      --meli-yellow-hover: #fde047;
       --meli-blue: #2d3277;
       --bg-dark: #090d16;
+      --bg-stage: #090f1d;
+      --surface-card: rgba(15, 23, 42, 0.92);
+      --surface-elevated: rgba(2, 6, 23, 0.9);
+      --border-subtle: rgba(51, 65, 85, 0.85);
+      --accent-inject: #10b981;
+      --accent-inject-dark: #047857;
+      --accent-reject: #e11d48;
+      --accent-reject-dark: #881337;
+      --radius-lg: 1rem;
+      --radius-md: 0.75rem;
+      --focus-ring: #ffe600;
     }
-    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-    body {
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
       margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at 50% 0%, #172033 0%, #090d16 70%);
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: radial-gradient(circle at 50% 0%, #172033 0%, var(--bg-dark) 72%);
       color: #f8fafc;
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      overflow-x: hidden;
     }
+
+    .hidden { display: none !important; }
     .pixel-font { font-family: 'Press Start 2P', monospace; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Contenedor raíz ajustado a 100dvh con soporte de notch / safe-area */
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding:
+        max(0.45rem, env(safe-area-inset-top))
+        max(0.6rem, env(safe-area-inset-right))
+        max(0.5rem, env(safe-area-inset-bottom))
+        max(0.6rem, env(safe-area-inset-left));
+      gap: 0.45rem;
+    }
+
+    @media (min-width: 640px) {
+      .app-shell {
+        padding: 0.75rem 1rem;
+        gap: 0.65rem;
+      }
+    }
+
+    .telemetry-bar {
+      width: 100%;
+      max-width: 72rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .workspace-grid {
+      width: 100%;
+      max-width: 72rem;
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .stage-viewport {
+      flex: 1 1 0%;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-frame {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 960 / 432;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 2px solid var(--border-subtle);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+      background: var(--bg-stage);
+    }
+
     .game-canvas {
       width: 100%;
-      aspect-ratio: 800 / 360;
+      height: 100%;
       display: block;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
-      background: #090f1d;
+      background: var(--bg-stage);
     }
-    .panel-wood {
-      background: linear-gradient(180deg, #5c3a21 0%, #3d2414 100%);
-      border: 2px solid #1e120a;
-      box-shadow: inset 0 2px 0 #8a5a36, 0 4px 12px rgba(0, 0, 0, 0.45);
-    }
+
+    /* Botones interactivos optimizados para táctil (0ms tap delay) y mouse */
     .btn-action {
-      transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      touch-action: manipulation;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.12s ease, background-color 0.12s ease;
     }
     .btn-action:active:not(:disabled) {
-      transform: translateY(3px) scale(0.985);
+      transform: translateY(2px) scale(0.985);
+    }
+
+    /* Tarjetas de selección de turno */
+    .shift-btn {
+      padding: 0.65rem;
+      border-radius: var(--radius-md);
+      border: 1px solid #334155;
+      background: rgba(30, 41, 59, 0.72);
+      text-align: left;
+      touch-action: manipulation;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.08s ease;
+    }
+    .shift-btn:hover {
+      border-color: #64748b;
+    }
+    .shift-btn.is-active {
+      border: 2px solid var(--meli-yellow);
+      background: rgba(255, 230, 0, 0.15);
+    }
+
+    /* Reloj virtual del turno en el encabezado */
+    .shift-clock-card {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0.25rem 0.65rem;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px solid #334155;
+      min-width: 132px;
+    }
+    .shift-clock-card.is-urgent {
+      background: rgba(69, 10, 10, 0.92);
+      border-color: #f43f5e;
+      animation: pulseUrgent 1.2s infinite;
+    }
+    @keyframes pulseUrgent {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.78; }
+    }
+
+    /* Modales: pantalla completa con scroll seguro en móvil/tablet/laptop compacta;
+       enmarcados dentro del escenario en monitores amplios */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.88);
+      backdrop-filter: blur(6px);
+      padding:
+        max(0.65rem, env(safe-area-inset-top))
+        max(0.75rem, env(safe-area-inset-right))
+        max(0.65rem, env(safe-area-inset-bottom))
+        max(0.75rem, env(safe-area-inset-left));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop:not(.hidden) {
+      display: flex;
+    }
+
+    @media (min-width: 1024px) and (min-height: 700px) {
+      .modal-backdrop {
+        position: absolute;
+        z-index: 30;
+        padding: 1rem;
+      }
+    }
+
+    /* Sugerencia sutil exclusiva para celular en vertical */
+    .portrait-tip {
+      display: none;
+    }
+    @media (max-width: 639px) and (orientation: portrait) {
+      .portrait-tip {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+        font-size: 11px;
+        color: #94a3b8;
+        text-align: center;
+        padding: 0.2rem 0.5rem;
+        flex-shrink: 0;
+      }
+    }
+
+    /* Controles principales de clasificación */
+    .controls-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+      flex-shrink: 0;
+    }
+
+    .arcade-trigger {
+      min-height: 3.35rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--radius-lg);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (max-width: 639px) and (orientation: portrait) {
+      .arcade-trigger {
+        min-height: 4rem;
+        font-size: 0.78rem;
+        line-height: 1.15;
+        text-align: center;
+      }
+    }
+
+    /* =====================================================================
+       MODO CELULAR HORIZONTAL / PANTALLAS BAJAS (LANDSCAPE ARCADE MODE)
+       Unifica telemetría en 1 barra delgada y coloca gatillos a los lados
+       ===================================================================== */
+    @media (max-height: 540px) and (orientation: landscape) {
+      .app-shell {
+        padding:
+          max(0.25rem, env(safe-area-inset-top))
+          max(0.45rem, env(safe-area-inset-right))
+          max(0.25rem, env(safe-area-inset-bottom))
+          max(0.45rem, env(safe-area-inset-left));
+        gap: 0.3rem;
+      }
+
+      .telemetry-bar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        background: var(--surface-card);
+        border: 1px solid var(--border-subtle);
+        border-radius: 0.75rem;
+        padding: 0.2rem 0.5rem;
+      }
+
+      .top-header,
+      .hud-strip {
+        background: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        width: auto !important;
+      }
+
+      .top-header {
+        flex: 1 1 auto;
+        min-width: 0;
+        flex-wrap: nowrap !important;
+        gap: 0.4rem !important;
+      }
+
+      .hud-strip {
+        display: flex !important;
+        align-items: center;
+        gap: 0.35rem !important;
+        flex-shrink: 0;
+      }
+
+      .hud-pill {
+        background: rgba(2, 6, 23, 0.75) !important;
+        border-radius: 0.55rem !important;
+        padding: 0.2rem 0.45rem !important;
+        gap: 0.3rem !important;
+      }
+
+      .shift-clock-card {
+        min-width: 78px;
+        padding: 0.12rem 0.4rem;
+        border-radius: 0.5rem;
+      }
+
+      .hide-compact-landscape {
+        display: none !important;
+      }
+
+      /* Distribución tipo consola portátil: Pulgar Izq | Escenario | Pulgar Der */
+      .workspace-grid {
+        display: grid;
+        grid-template-columns: clamp(74px, 12.5vw, 108px) minmax(0, 1fr) clamp(74px, 12.5vw, 108px);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 0.4rem;
+        align-items: stretch;
+      }
+
+      .controls-bar {
+        display: contents;
+      }
+
+      #injectBtn {
+        grid-column: 1;
+        grid-row: 1;
+      }
+
+      .stage-viewport {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      #rejectBtn {
+        grid-column: 3;
+        grid-row: 1;
+      }
+
+      .arcade-trigger {
+        height: 100%;
+        min-height: 0;
+        flex-direction: column;
+        padding: 0.4rem 0.3rem;
+        border-radius: 0.85rem;
+        font-size: 0.68rem;
+        line-height: 1.15;
+        text-align: center;
+      }
+
+      .arcade-trigger .trigger-icon {
+        font-size: 1.25rem;
+        line-height: 1;
+      }
+
+      /* Compactar tarjetas modales para que quepan completas en landscape */
+      .modal-card {
+        padding: 0.65rem 0.9rem !important;
+        gap: 0.5rem !important;
+        max-width: 38rem !important;
+      }
+
+      .shift-btn {
+        padding: 0.4rem 0.55rem;
+      }
     }
   </style>
 </head>
-<body class="flex flex-col items-center justify-between min-h-screen p-2 sm:p-4 gap-2 sm:gap-3">
+<body class="app-shell">
 
-  <!-- Encabezado superior compacto -->
-  <header class="w-full max-w-6xl flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 shadow-xl">
-    <div class="flex items-center gap-3">
-      <div class="bg-[#ffe600] text-[#2d3277] font-black text-xs sm:text-sm px-2.5 py-1 rounded-lg tracking-tight shadow">
-        ML
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">
-          Sorter Rush <span class="text-[#ffe600] font-semibold text-xs">64-bit</span>
-        </h1>
-        <div id="shiftClockBar" class="text-[11px] text-slate-300 font-medium flex flex-wrap items-center gap-2">
-          <span id="shiftBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-[#ffe600] font-bold">TM</span>
-          <span id="clockDisplay">06:00</span>
-          <span class="text-slate-500">•</span>
-          <span id="cptStatus" class="text-emerald-300 font-semibold">Próx CPT 08:00</span>
+  <!-- Barra unificada de Telemetría: Encabezado + Indicadores de Partida -->
+  <div class="telemetry-bar">
+    <header class="top-header w-full flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/80 rounded-2xl px-2.5 sm:px-4 py-1.5 sm:py-2 shadow-xl">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div class="bg-[#ffe600] text-[#2d3277] font-black text-xs sm:text-sm px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg tracking-tight shadow shrink-0">
+          ML
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-xs sm:text-base font-extrabold tracking-tight text-white leading-tight truncate">
+            Sorter Rush <span class="text-[#ffe600] font-semibold text-[11px] hide-compact-landscape">64-bit</span>
+          </h1>
+          <div id="shiftClockBar" class="text-[10px] sm:text-[11px] text-slate-300 font-medium flex flex-wrap items-center gap-1.5">
+            <span id="shiftBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-[#ffe600] font-bold">TM</span>
+            <span id="clockDisplay" class="hide-compact-landscape">06:00 - 15:10</span>
+            <span class="text-slate-500 hide-compact-landscape">•</span>
+            <span id="cptStatus" class="text-emerald-300 font-semibold truncate">Próx CPT 08:00</span>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="flex items-center gap-2">
-      <div id="shiftCountdownBadge" class="inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-700 shadow-inner min-w-[148px]">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400">🕒 Reloj Turno</span>
-          <span id="shiftEndTarget" class="text-[10px] font-bold text-slate-400">Fin 15:10</span>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div id="shiftCountdownBadge" class="shift-clock-card shadow-inner" aria-label="Reloj virtual del turno">
+          <div class="flex items-center justify-between gap-2 hide-compact-landscape">
+            <span class="text-[9px] uppercase tracking-wider font-extrabold text-slate-400">🕒 Reloj Turno</span>
+            <span id="shiftEndTarget" class="text-[10px] font-bold text-slate-400">Meta 15:10</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-1">
+            <span id="shiftVirtualClock" class="pixel-font text-[11px] sm:text-sm text-[#ffe600]">06:00</span>
+            <span id="shiftStartEndRange" class="text-[10px] font-semibold text-slate-400 hide-compact-landscape">/ 15:10</span>
+          </div>
+          <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-0.5">
+            <div id="shiftProgressBar" class="h-full bg-[#ffe600] transition-all duration-150" style="width: 0%"></div>
+          </div>
         </div>
-        <div class="flex items-baseline justify-between gap-1.5 mt-0.5">
-          <span id="shiftVirtualClock" class="pixel-font text-xs sm:text-sm text-[#ffe600]">06:00</span>
-          <span id="shiftStartEndRange" class="text-[10px] font-semibold text-slate-400">/ 15:10</span>
-        </div>
-        <div class="w-full h-1 bg-slate-800 rounded-full overflow-hidden mt-1">
-          <div id="shiftProgressBar" class="h-full bg-[#ffe600] transition-all duration-150" style="width: 0%"></div>
-        </div>
-      </div>
-      <span id="speedBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">
-        Velocidad 1.0x
-      </span>
-      <span id="comboBadge" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300">
-        x1
-      </span>
-      <button id="soundBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-100">
-        🔊 Sonido
-      </button>
-    </div>
-  </header>
 
-  <!-- Barra principal de HUD: Vidas, Productividad y Pausa -->
-  <section class="w-full max-w-6xl grid grid-cols-3 gap-2 sm:gap-3">
-    <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-between shadow">
-      <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400">Vidas</span>
-      <div id="livesDisplay" class="text-base sm:text-xl tracking-wider">❤️❤️❤️</div>
-    </div>
-
-    <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-between shadow">
-      <div class="flex items-center gap-2">
-        <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400">Productividad</span>
-        <span id="multPill" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400 text-sky-300 text-[10px] font-black animate-pulse">
-          x2 · 30s
+        <span id="speedBadge" class="hidden lg:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">
+          Velocidad 1.0x
         </span>
-      </div>
-      <span id="scoreDisplay" class="pixel-font text-sm sm:text-lg text-[#ffe600]">0</span>
-    </div>
+        <span id="comboBadge" class="hidden md:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300">
+          x1
+        </span>
 
-    <button id="pauseBtn" type="button" class="btn-action bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-2xl px-3 sm:px-5 py-2 flex items-center justify-center gap-2 font-extrabold text-xs sm:text-sm text-white shadow">
-      <span id="pauseIcon">⏸</span>
-      <span id="pauseLabel">PAUSA</span>
-    </button>
-  </section>
+        <button id="soundBtn" type="button" aria-pressed="true" aria-label="Alternar sonido" class="btn-action px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-100 inline-flex items-center gap-1">
+          <span id="soundIcon" aria-hidden="true">🔊</span>
+          <span id="soundLabel" class="hidden sm:inline hide-compact-landscape">Sonido</span>
+        </button>
 
-  <!-- Escenario principal del juego -->
-  <main class="relative w-full max-w-6xl rounded-2xl overflow-hidden border-2 border-slate-700/90 shadow-2xl bg-[#090f1d]">
-    <canvas id="gameCanvas" class="game-canvas" width="960" height="432"></canvas>
-
-    <!-- Overlay de Inicio -->
-    <div id="startOverlay" class="absolute inset-0 bg-slate-950/88 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div class="w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <p class="text-[11px] font-extrabold uppercase tracking-widest text-[#ffe600]">Mercado Libre · Shipping</p>
-            <h2 class="text-xl sm:text-2xl font-black text-white">Sorter Rush</h2>
-          </div>
-          <div class="flex items-center gap-2 text-right text-xs text-slate-400">
-            <div class="bg-slate-950/80 border border-slate-800 px-2.5 py-1.5 rounded-xl">
-              Récord: <span id="bestMenuDisplay" class="text-[#ffe600] font-bold">0</span>
-            </div>
-            <button id="openRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-white flex items-center gap-1.5">
-              <span>🏆</span>
-              <span>Ranking</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-shift="TM" class="shift-btn p-2.5 rounded-xl border-2 border-[#ffe600] bg-[#ffe600]/15 text-left transition">
-            <div class="font-black text-sm text-[#ffe600]">TM</div>
-            <div class="text-[11px] text-slate-200 font-semibold">06:00 - 15:10</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 08·12·13·15</div>
-          </button>
-          <button type="button" data-shift="TT" class="shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition">
-            <div class="font-black text-sm text-white">TT</div>
-            <div class="text-[11px] text-slate-200 font-semibold">12:40 - 21:40</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 13·15·17·21</div>
-          </button>
-          <button type="button" data-shift="TN" class="shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition">
-            <div class="font-black text-sm text-white">TN</div>
-            <div class="text-[11px] text-slate-200 font-semibold">21:40 - 06:00</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">CPT: 01·03</div>
-          </button>
-        </div>
-
-        <div class="text-xs text-slate-300 bg-slate-950/70 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-          <span><strong class="text-emerald-400">INYECTAR</strong> (Tecla <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">A</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">←</kbd>): Bolsas ML y autodespachables.</span>
-          <span><strong class="text-rose-400">RECHAZAR</strong> (Tecla <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">D</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">→</kbd>): No sorteables en rojo.</span>
-        </div>
-
-        <button id="startBtn" type="button" class="btn-action w-full py-3 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-[#111827] font-black text-sm sm:text-base tracking-wide shadow-lg">
-          INICIAR TURNO
+        <button id="fullscreenBtn" type="button" aria-label="Alternar pantalla completa" title="Pantalla completa" class="fs-btn btn-action px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-100 inline-flex items-center gap-1">
+          <span class="fs-icon" aria-hidden="true">⛶</span>
+          <span class="hidden xl:inline hide-compact-landscape">Pantalla</span>
         </button>
       </div>
-    </div>
+    </header>
 
-    <!-- Overlay de Pausa -->
-    <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center max-w-sm w-full shadow-2xl">
-        <h3 class="text-xl font-black text-white mb-2">Turno en Pausa</h3>
-        <p class="text-xs text-slate-400 mb-5">La banda y el reloj de CPT están detenidos.</p>
-        <div class="flex gap-2">
-          <button id="resumeBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-[#ffe600] text-slate-950 font-black text-sm">Continuar</button>
-          <button id="restartPauseBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-sm border border-slate-600">Reiniciar</button>
-        </div>
+    <!-- Barra de HUD: Vidas, Productividad y Pausa -->
+    <section class="hud-strip w-full grid grid-cols-3 gap-1.5 sm:gap-3" aria-label="Estado de la partida">
+      <div class="hud-pill bg-slate-900/90 border border-slate-700/80 rounded-2xl px-2.5 sm:px-5 py-1.5 sm:py-2 flex items-center justify-between shadow">
+        <span class="text-[10px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400 hide-compact-landscape">Vidas</span>
+        <div id="livesDisplay" class="text-sm sm:text-xl tracking-wider" aria-label="Vidas restantes">❤️❤️❤️</div>
       </div>
-    </div>
 
-    <!-- Overlay de Fin de Partida -->
-    <div id="gameOverOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div class="w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5 text-center">
-        <div class="flex items-center justify-between text-left">
-          <div>
-            <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Cierre de Operación</p>
-            <h3 id="endTitle" class="text-lg sm:text-xl font-black text-white">Turno Completado</h3>
-          </div>
-          <span id="endShiftTag" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-black text-[#ffe600]">TM</span>
+      <div class="hud-pill bg-slate-900/90 border border-slate-700/80 rounded-2xl px-2.5 sm:px-5 py-1.5 sm:py-2 flex items-center justify-between gap-1.5 shadow">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[10px] sm:text-xs uppercase tracking-wider font-extrabold text-slate-400 truncate hide-compact-landscape">Productividad</span>
+          <span id="multPill" class="hidden px-1.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400 text-sky-300 text-[9px] sm:text-[10px] font-black animate-pulse shrink-0">
+            x2 · 30s
+          </span>
         </div>
+        <span id="scoreDisplay" class="pixel-font text-xs sm:text-lg text-[#ffe600]" aria-live="polite">0</span>
+      </div>
 
-        <div class="grid grid-cols-3 gap-2.5">
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">PRODUCTIVIDAD</div>
-            <div id="finalProd" class="pixel-font text-sm sm:text-base text-[#ffe600] mt-1.5">0</div>
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">TARGET</div>
-            <div id="finalTarget" class="pixel-font text-sm sm:text-base text-cyan-300 mt-1.5">1,200</div>
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] uppercase tracking-wider font-extrabold text-slate-400">UTILIZACIÓN</div>
-            <div id="finalUtil" class="pixel-font text-sm sm:text-base text-emerald-400 mt-1.5">0%</div>
-          </div>
-        </div>
+      <button id="pauseBtn" type="button" aria-label="Pausar o reanudar partida" class="hud-pill btn-action bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-2xl px-2.5 sm:px-5 py-1.5 sm:py-2 flex items-center justify-center gap-1.5 font-extrabold text-xs sm:text-sm text-white shadow">
+        <span id="pauseIcon" aria-hidden="true">⏸</span>
+        <span id="pauseLabel" class="hide-compact-landscape">PAUSA</span>
+      </button>
+    </section>
+  </div>
 
-        <!-- Registro de Puntuación por LDAP / Colaborador -->
-        <div class="bg-slate-950/85 border border-slate-800 rounded-xl p-3 text-left flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <label for="ldapInput" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
-              Registrar Puntuación (LDAP / Nombre)
-            </label>
-            <span id="saveScoreMsg" class="text-[11px] font-bold text-emerald-400 hidden">✔ ¡Registrado en el Ranking!</span>
-          </div>
-          <form id="scoreForm" class="flex gap-2">
-            <input
-              id="ldapInput"
-              type="text"
-              maxlength="20"
-              autocomplete="off"
-              placeholder="Ej. juanperez / LDAP"
-              class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-[#ffe600] focus:outline-none text-xs sm:text-sm font-bold text-white placeholder-slate-500 select-text"
-            />
-            <button
-              id="saveScoreBtn"
-              type="submit"
-              class="btn-action px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black text-xs sm:text-sm whitespace-nowrap"
-            >
-              REGISTRAR
-            </button>
-          </form>
+  <!-- Área de Juego Adaptativa (Escenario + Controles Responsivos) -->
+  <div class="workspace-grid">
+    <main id="stageViewport" class="stage-viewport" aria-label="Escenario Sorter Rush">
+      <div id="stageFrame" class="stage-frame">
+        <canvas id="gameCanvas" class="game-canvas" width="960" height="432"></canvas>
 
-          <!-- Mini Tabla Top Ranking -->
-          <div class="mt-1 border-t border-slate-800/90 pt-2">
-            <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
-              <span>🏆 Top Ranking del Sorter</span>
-              <span id="totalRecordsLabel" class="text-slate-500">0 registros</span>
+        <!-- Overlay de Inicio -->
+        <div id="startOverlay" role="dialog" aria-modal="true" aria-labelledby="startModalTitle" class="modal-backdrop">
+          <div class="modal-card w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-3.5 sm:p-6 shadow-2xl flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-widest text-[#ffe600]">Mercado Libre · Shipping</p>
+                <h2 id="startModalTitle" class="text-lg sm:text-2xl font-black text-white leading-tight">Sorter Rush</h2>
+              </div>
+              <div class="flex items-center gap-1.5 sm:gap-2 text-right text-xs text-slate-400">
+                <div class="bg-slate-950/80 border border-slate-800 px-2.5 py-1.5 rounded-xl">
+                  Récord: <span id="bestMenuDisplay" class="text-[#ffe600] font-bold">0</span>
+                </div>
+                <button id="openRankingBtn" type="button" class="btn-action px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-white flex items-center gap-1">
+                  <span aria-hidden="true">🏆</span>
+                  <span>Ranking</span>
+                </button>
+                <button id="startFullscreenBtn" type="button" aria-label="Pantalla completa" class="fs-btn btn-action px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-extrabold text-white flex items-center gap-1">
+                  <span class="fs-icon" aria-hidden="true">⛶</span>
+                </button>
+              </div>
             </div>
-            <div id="endLeaderboardList" class="max-h-24 overflow-y-auto flex flex-col gap-1 pr-1 text-xs"></div>
-          </div>
-        </div>
 
-        <div class="flex gap-2.5">
-          <button id="retryBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-slate-950 font-black text-xs sm:text-sm">
-            REINTENTAR
-          </button>
-          <button id="menuBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm border border-slate-600">
-            CAMBIAR TURNO
-          </button>
-        </div>
-      </div>
-    </div>
+            <div class="grid grid-cols-3 gap-2" role="group" aria-label="Seleccionar turno operativo">
+              <button type="button" data-shift="TM" class="shift-btn is-active">
+                <div class="font-black text-xs sm:text-sm text-[#ffe600]">TM</div>
+                <div class="text-[10px] sm:text-[11px] text-slate-200 font-semibold">06:00 - 15:10</div>
+                <div class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">CPT: 08·12·13·15</div>
+              </button>
+              <button type="button" data-shift="TT" class="shift-btn">
+                <div class="font-black text-xs sm:text-sm text-white">TT</div>
+                <div class="text-[10px] sm:text-[11px] text-slate-200 font-semibold">12:40 - 21:40</div>
+                <div class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">CPT: 13·15·17·21</div>
+              </button>
+              <button type="button" data-shift="TN" class="shift-btn">
+                <div class="font-black text-xs sm:text-sm text-white">TN</div>
+                <div class="text-[10px] sm:text-[11px] text-slate-200 font-semibold">21:40 - 06:00</div>
+                <div class="text-[9px] sm:text-[10px] text-slate-400 mt-0.5">CPT: 01·03</div>
+              </button>
+            </div>
 
-    <!-- Overlay de Ranking Completo consultable desde el Menú -->
-    <div id="rankingOverlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div class="w-full max-w-lg my-auto bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Trazabilidad Training</p>
-            <h3 class="text-lg sm:text-xl font-black text-white">🏆 Ranking Sorter Rush</h3>
-          </div>
-          <button id="closeRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">
-            Cerrar ✖
-          </button>
-        </div>
+            <div class="text-[11px] sm:text-xs text-slate-300 bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-1.5">
+              <span><strong class="text-emerald-400">⬆ INYECTAR</strong> <span class="hidden sm:inline">(<kbd class="px-1 py-0.5 bg-slate-800 rounded">A</kbd>/<kbd class="px-1 py-0.5 bg-slate-800 rounded">←</kbd>)</span>: Bolsas ML y autodespachables.</span>
+              <span><strong class="text-rose-400">✖ RECHAZAR</strong> <span class="hidden sm:inline">(<kbd class="px-1 py-0.5 bg-slate-800 rounded">D</kbd>/<kbd class="px-1 py-0.5 bg-slate-800 rounded">→</kbd>)</span>: No sorteables en rojo.</span>
+            </div>
 
-        <div id="menuLeaderboardList" class="max-h-52 overflow-y-auto flex flex-col gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs"></div>
-
-        <div class="flex items-center justify-between gap-2">
-          <span id="copyRankingMsg" class="text-[11px] font-semibold text-emerald-400"></span>
-          <div class="flex gap-2">
-            <button id="copyRankingBtn" type="button" class="btn-action px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
-              📋 Copiar Tabla
+            <button id="startBtn" type="button" class="btn-action w-full py-2.5 sm:py-3 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-[#111827] font-black text-sm sm:text-base tracking-wide shadow-lg">
+              INICIAR TURNO
             </button>
           </div>
         </div>
-      </div>
-    </div>
-  </main>
 
-  <!-- Controles táctiles / inferiores -->
-  <footer class="w-full max-w-6xl grid grid-cols-2 gap-3">
-    <button id="injectBtn" type="button" class="btn-action py-3.5 sm:py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm sm:text-base tracking-wide shadow-lg border-b-4 border-emerald-700 flex items-center justify-center gap-2">
-      <span>⬆ INYECTAR AL SORTER</span>
-      <span class="hidden sm:inline text-xs bg-emerald-950/20 px-2 py-0.5 rounded">[A / ←]</span>
-    </button>
-    <button id="rejectBtn" type="button" class="btn-action py-3.5 sm:py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm sm:text-base tracking-wide shadow-lg border-b-4 border-rose-900 flex items-center justify-center gap-2">
-      <span>✖ RECHAZAR NO SORTEABLE</span>
-      <span class="hidden sm:inline text-xs bg-black/25 px-2 py-0.5 rounded">[D / →]</span>
-    </button>
-  </footer>
+        <!-- Overlay de Pausa -->
+        <div id="pauseOverlay" role="dialog" aria-modal="true" aria-labelledby="pauseModalTitle" class="hidden modal-backdrop">
+          <div class="modal-card bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-center max-w-sm w-full my-auto shadow-2xl flex flex-col gap-3">
+            <div>
+              <h3 id="pauseModalTitle" class="text-lg sm:text-xl font-black text-white">Turno en Pausa</h3>
+              <p class="text-xs text-slate-400 mt-1">La banda y el reloj de CPT están detenidos.</p>
+            </div>
+            <div class="flex gap-2">
+              <button id="resumeBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-[#ffe600] text-slate-950 font-black text-sm">Continuar</button>
+              <button id="restartPauseBtn" type="button" class="btn-action flex-1 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-sm border border-slate-600">Reiniciar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overlay de Fin de Partida -->
+        <div id="gameOverOverlay" role="dialog" aria-modal="true" aria-labelledby="endTitle" class="hidden modal-backdrop">
+          <div class="modal-card w-full max-w-xl my-auto bg-slate-900 border border-slate-700 rounded-2xl p-3.5 sm:p-5 shadow-2xl flex flex-col gap-2.5 sm:gap-3.5 text-center">
+            <div class="flex items-center justify-between text-left">
+              <div>
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Cierre de Operación</p>
+                <h3 id="endTitle" class="text-base sm:text-xl font-black text-white">Turno Completado</h3>
+              </div>
+              <span id="endShiftTag" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-black text-[#ffe600]">TM</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2 sm:p-2.5">
+                <div class="text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold text-slate-400">PRODUCTIVIDAD</div>
+                <div id="finalProd" class="pixel-font text-xs sm:text-base text-[#ffe600] mt-1">0</div>
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2 sm:p-2.5">
+                <div class="text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold text-slate-400">TARGET</div>
+                <div id="finalTarget" class="pixel-font text-xs sm:text-base text-cyan-300 mt-1">1,200</div>
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2 sm:p-2.5">
+                <div class="text-[9px] sm:text-[10px] uppercase tracking-wider font-extrabold text-slate-400">UTILIZACIÓN</div>
+                <div id="finalUtil" class="pixel-font text-xs sm:text-base text-emerald-400 mt-1">0%</div>
+              </div>
+            </div>
+
+            <!-- Registro de Puntuación por LDAP / Colaborador -->
+            <div class="bg-slate-950/85 border border-slate-800 rounded-xl p-2.5 sm:p-3 text-left flex flex-col gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <label for="ldapInput" class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-slate-300">
+                  Registrar Puntuación (LDAP / Nombre)
+                </label>
+                <span id="saveScoreMsg" class="text-[11px] font-bold text-emerald-400 hidden">✔ ¡Registrado en el Ranking!</span>
+              </div>
+              <form id="scoreForm" class="flex gap-2">
+                <input
+                  id="ldapInput"
+                  type="text"
+                  maxlength="20"
+                  autocomplete="off"
+                  placeholder="Ej. juanperez / LDAP"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-[#ffe600] focus:outline-none text-xs sm:text-sm font-bold text-white placeholder-slate-500 select-text"
+                />
+                <button
+                  id="saveScoreBtn"
+                  type="submit"
+                  class="btn-action px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-black text-xs sm:text-sm whitespace-nowrap"
+                >
+                  REGISTRAR
+                </button>
+              </form>
+
+              <!-- Mini Tabla Top Ranking -->
+              <div class="mt-0.5 border-t border-slate-800/90 pt-1.5">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
+                  <span>🏆 Top Ranking del Sorter</span>
+                  <span id="totalRecordsLabel" class="text-slate-500">0 registros</span>
+                </div>
+                <div id="endLeaderboardList" class="max-h-20 sm:max-h-24 overflow-y-auto flex flex-col gap-1 pr-1 text-xs"></div>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <button id="retryBtn" type="button" class="btn-action flex-1 py-2 sm:py-2.5 rounded-xl bg-[#ffe600] hover:bg-yellow-300 text-slate-950 font-black text-xs sm:text-sm">
+                REINTENTAR
+              </button>
+              <button id="menuBtn" type="button" class="btn-action flex-1 py-2 sm:py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm border border-slate-600">
+                CAMBIAR TURNO
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Overlay de Ranking Completo consultable desde el Menú -->
+        <div id="rankingOverlay" role="dialog" aria-modal="true" aria-labelledby="rankingModalTitle" class="hidden modal-backdrop">
+          <div class="modal-card w-full max-w-lg my-auto bg-slate-900 border border-slate-700 rounded-2xl p-3.5 sm:p-5 shadow-2xl flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Trazabilidad Training</p>
+                <h3 id="rankingModalTitle" class="text-base sm:text-xl font-black text-white">🏆 Ranking Sorter Rush</h3>
+              </div>
+              <button id="closeRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">
+                Cerrar ✖
+              </button>
+            </div>
+
+            <div id="menuLeaderboardList" class="max-h-44 sm:max-h-52 overflow-y-auto flex flex-col gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs"></div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span id="copyRankingMsg" class="text-[11px] font-semibold text-emerald-400"></span>
+              <div class="flex gap-2">
+                <button id="copyRankingBtn" type="button" class="btn-action px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
+                  📋 Copiar Tabla
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Sugerencia ergonómica en celular vertical -->
+    <p class="portrait-tip" aria-hidden="true">
+      <span>📱</span>
+      <span>Gira tu teléfono en horizontal para controles laterales y vista panorámica</span>
+    </p>
+
+    <!-- Controles táctiles / inferiores (se convierten en mandos laterales en celular horizontal) -->
+    <footer class="controls-bar" aria-label="Controles de clasificación">
+      <button id="injectBtn" type="button" class="btn-action arcade-trigger bg-emerald-500 hover:bg-emerald-400 text-slate-950 tracking-wide border-b-4 border-emerald-700">
+        <span class="trigger-icon" aria-hidden="true">⬆</span>
+        <span>INYECTAR<span class="hidden sm:inline"> AL SORTER</span></span>
+        <span class="hidden md:inline text-xs bg-emerald-950/20 px-2 py-0.5 rounded hide-compact-landscape">[A / ←]</span>
+      </button>
+      <button id="rejectBtn" type="button" class="btn-action arcade-trigger bg-rose-600 hover:bg-rose-500 text-white tracking-wide border-b-4 border-rose-900">
+        <span class="trigger-icon" aria-hidden="true">✖</span>
+        <span>RECHAZAR<span class="hidden sm:inline"> NO SORTEABLE</span></span>
+        <span class="hidden md:inline text-xs bg-black/25 px-2 py-0.5 rounded hide-compact-landscape">[D / →]</span>
+      </button>
+    </footer>
+  </div>
 
   <script>
     'use strict';
@@ -1344,9 +1726,13 @@
       state.cptRush = { active: false, startMin: 0, targetMin: 0, label: '' };
       document.querySelectorAll('.shift-btn').forEach(btn => {
         const active = btn.dataset.shift === shiftId;
-        btn.className = active
-          ? 'shift-btn p-2.5 rounded-xl border-2 border-[#ffe600] bg-[#ffe600]/15 text-left transition'
-          : 'shift-btn p-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-left transition';
+        btn.classList.toggle('is-active', active);
+        const titleEl = btn.firstElementChild;
+        if (titleEl) {
+          titleEl.className = active
+            ? 'font-black text-xs sm:text-sm text-[#ffe600]'
+            : 'font-black text-xs sm:text-sm text-white';
+        }
       });
       updateHud();
     }
@@ -1391,11 +1777,7 @@
       if (progBarEl) progBarEl.style.width = `${shiftPct.toFixed(1)}%`;
 
       if (countdownBadge) {
-        if (state.phase === 'playing' && remShiftSec <= 20) {
-          countdownBadge.className = 'inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-rose-950/90 border border-rose-500 shadow-inner min-w-[148px] animate-pulse';
-        } else {
-          countdownBadge.className = 'inline-flex flex-col justify-center px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-700 shadow-inner min-w-[148px]';
-        }
+        countdownBadge.classList.toggle('is-urgent', state.phase === 'playing' && remShiftSec <= 20);
       }
 
       const cptEl = document.getElementById('cptStatus');
@@ -2990,8 +3372,86 @@
     });
     document.getElementById('soundBtn').addEventListener('click', () => {
       state.soundOn = !state.soundOn;
-      document.getElementById('soundBtn').textContent = state.soundOn ? '🔊 Sonido' : '🔇 Silencio';
+      const iconEl = document.getElementById('soundIcon');
+      const labelEl = document.getElementById('soundLabel');
+      if (iconEl) iconEl.textContent = state.soundOn ? '🔊' : '🔇';
+      if (labelEl) labelEl.textContent = state.soundOn ? 'Sonido' : 'Silencio';
+      document.getElementById('soundBtn').setAttribute('aria-pressed', String(state.soundOn));
     });
+
+    // Ajuste dinámico exacto del escenario 20:9 a cualquier viewport (celular, tablet o laptop)
+    function fitStageFrame() {
+      const viewport = document.getElementById('stageViewport');
+      const frame = document.getElementById('stageFrame');
+      if (!viewport || !frame) return;
+
+      frame.style.width = '0px';
+      frame.style.height = '0px';
+
+      const availW = viewport.clientWidth;
+      const availH = viewport.clientHeight;
+      if (availW <= 0 || availH <= 0) {
+        frame.style.width = '100%';
+        frame.style.height = 'auto';
+        return;
+      }
+
+      const aspect = 960 / 432;
+      let targetW = availW;
+      let targetH = targetW / aspect;
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = targetH * aspect;
+      }
+
+      frame.style.width = `${Math.floor(targetW)}px`;
+      frame.style.height = `${Math.floor(targetH)}px`;
+    }
+
+    // Soporte de Pantalla Completa para ocultar la barra del navegador en móvil/tablet/laptop
+    function toggleFullscreen() {
+      const docEl = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(docEl)).then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        }
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    }
+
+    function syncFullscreenButtons() {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      document.querySelectorAll('.fs-icon').forEach(ic => {
+        ic.textContent = isFs ? '🗗' : '⛶';
+      });
+      fitStageFrame();
+    }
+
+    const fsSupported = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    if (!fsSupported) {
+      document.querySelectorAll('.fs-btn').forEach(btn => btn.classList.add('hidden'));
+    } else {
+      document.querySelectorAll('.fs-btn').forEach(btn => {
+        btn.addEventListener('click', toggleFullscreen);
+      });
+      document.addEventListener('fullscreenchange', syncFullscreenButtons);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
+    }
+
+    window.addEventListener('resize', fitStageFrame);
+    window.addEventListener('orientationchange', () => setTimeout(fitStageFrame, 120));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fitStageFrame);
+    }
+
     document.getElementById('injectBtn').addEventListener('click', () => handleDecision(true));
     document.getElementById('rejectBtn').addEventListener('click', () => handleDecision(false));
 
@@ -3030,6 +3490,7 @@
     buildStaticArchitecture();
     renderLeaderboards();
     setShift('TM');
+    fitStageFrame();
     requestAnimationFrame(loop);
   </script>
 </body>
