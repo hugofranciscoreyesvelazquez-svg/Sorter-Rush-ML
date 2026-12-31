@@ -632,16 +632,27 @@
                 <p class="text-[10px] font-extrabold uppercase tracking-widest text-[#ffe600]">Trazabilidad Training</p>
                 <h3 id="rankingModalTitle" class="text-base sm:text-xl font-black text-white">🏆 Ranking Sorter Rush</h3>
               </div>
-              <button id="closeRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">
-                Cerrar ✖
-              </button>
+              <div class="flex items-center gap-2">
+                <span id="cloudSyncBadge" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300">
+                  ☁️ Conectando...
+                </span>
+                <button id="closeRankingBtn" type="button" class="btn-action px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white">
+                  Cerrar ✖
+                </button>
+              </div>
             </div>
 
             <div id="menuLeaderboardList" class="max-h-44 sm:max-h-52 overflow-y-auto flex flex-col gap-1.5 bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-xs"></div>
 
-            <div class="flex items-center justify-between gap-2">
-              <span id="copyRankingMsg" class="text-[11px] font-semibold text-emerald-400"></span>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-col text-left min-w-0">
+                <span id="copyRankingMsg" class="text-[11px] font-semibold text-emerald-400"></span>
+                <span id="sessionUserId" class="text-[9px] text-slate-500 font-mono break-all"></span>
+              </div>
               <div class="flex gap-2">
+                <button id="refreshRankingBtn" type="button" class="btn-action px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
+                  🔄 Actualizar
+                </button>
                 <button id="copyRankingBtn" type="button" class="btn-action px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200">
                   📋 Copiar Tabla
                 </button>
@@ -673,8 +684,16 @@
     </footer>
   </div>
 
-  <script>
-    'use strict';
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // CONEXIÓN GLOBAL PARA GITHUB PAGES (GOOGLE SHEETS WEB APP)
+    // Pega entre las comillas la URL "/exec" de tu Google Apps Script:
+    // =========================================================================
+    const GOOGLE_SHEETS_API_URL = '';
 
     // =========================================================================
     // CONFIGURACIÓN DE TURNOS Y CPTs EXACTOS
@@ -1616,7 +1635,7 @@
       elapsedSec: 0,
       lives: 3,
       score: 0,
-      best: Number(localStorage.getItem('sorterRushBest') || 0),
+      best: 0,
       combo: 1,
       hits: 0,
       attempts: 0,
@@ -1637,7 +1656,8 @@
       soundOn: true,
       scoreSaved: false,
       lastUtil: 0,
-      lastLdap: localStorage.getItem('sorterRushLastLdap') || '',
+      lastLdap: '',
+      leaderboard: [],
       bgBeltOffset: 0,
       bgInjectPhase: 0.25,
       bgCarryKind: 'bagYellow',
@@ -1816,21 +1836,115 @@
     }
 
     // =========================================================================
-    // SISTEMA DE REGISTRO DE PUNTUACIÓN Y RANKING (LOCALSTORAGE)
+    // SISTEMA DE REGISTRO GLOBAL EN LA NUBE (MULTI-DISPOSITIVO EN TIEMPO REAL)
     // =========================================================================
-    const LEADERBOARD_KEY = 'sorterRushLeaderboard_v1';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'sorter-rush-ml';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
 
-    function loadLeaderboard() {
+    function setSyncBadge(text, ok = true) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = ok
+        ? 'px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/50 text-[10px] font-bold text-emerald-300'
+        : 'px-2 py-1 rounded-lg bg-amber-950/80 border border-amber-500/50 text-[10px] font-bold text-amber-300';
+    }
+
+    function normalizeAndSortLeaderboard(rawItems) {
+      const normalized = (Array.isArray(rawItems) ? rawItems : []).map((item, idx) => ({
+        id: item.id || `${item.ldap || 'rep'}-${item.score || 0}-${idx}`,
+        ldap: String(item.ldap || 'Anónimo').slice(0, 20),
+        shift: String(item.shift || 'TM').slice(0, 4),
+        score: Number(item.score || 0),
+        util: Number(item.util || 0),
+        date: String(item.date || '')
+      }));
+      normalized.sort((a, b) => (b.score - a.score) || (b.util - a.util));
+      state.leaderboard = normalized.slice(0, 50);
+      if (state.leaderboard.length > 0 && state.leaderboard[0].score > state.best) {
+        state.best = state.leaderboard[0].score;
+        updateHud();
+      }
+      renderLeaderboards();
+    }
+
+    async function fetchSheetsLeaderboard() {
+      if (!GOOGLE_SHEETS_API_URL) return;
       try {
-        const raw = localStorage.getItem(LEADERBOARD_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (_) {
-        return [];
+        setSyncBadge('🔄 Sincronizando...', true);
+        const res = await fetch(`${GOOGLE_SHEETS_API_URL}?t=${Date.now()}`, { method: 'GET' });
+        const data = await res.json();
+        const rows = Array.isArray(data) ? data : (data.records || []);
+        normalizeAndSortLeaderboard(rows);
+        setSyncBadge('🟢 Global · Google Sheets', true);
+      } catch (err) {
+        console.error('Error al leer Google Sheets:', err);
+        setSyncBadge('⚠️ Sin conexión a Sheets', false);
       }
     }
 
-    function saveLeaderboardEntry(ldapRaw) {
+    async function initCloudLeaderboard() {
+      // Prioridad 1: Si configuraste Google Sheets Web App URL (ideal para GitHub Pages + Meli)
+      if (GOOGLE_SHEETS_API_URL) {
+        await fetchSheetsLeaderboard();
+        setInterval(fetchSheetsLeaderboard, 20000);
+        return;
+      }
+
+      // Prioridad 2: Nube integrada en tiempo real
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          currentUser = auth.currentUser;
+          if (!currentUser) return;
+
+          const userIdEl = document.getElementById('sessionUserId');
+          if (userIdEl) {
+            userIdEl.textContent = `ID Sesión: ${currentUser.uid}`;
+          }
+
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'sorter_leaderboard');
+          onSnapshot(
+            colRef,
+            (snapshot) => {
+              const items = [];
+              snapshot.forEach((docSnap) => {
+                items.push({ id: docSnap.id, ...docSnap.data() });
+              });
+              normalizeAndSortLeaderboard(items);
+              setSyncBadge('🟢 Ranking Global en Vivo', true);
+            },
+            (err) => {
+              console.error('Error de sincronización en vivo:', err);
+              setSyncBadge('⚠️ Error de red', false);
+            }
+          );
+          return;
+        } catch (err) {
+          console.error('Error inicializando nube integrada:', err);
+        }
+      }
+
+      setSyncBadge('⚙️ Falta URL Global (ver guía)', false);
+    }
+
+    function loadLeaderboard() {
+      return state.leaderboard;
+    }
+
+    async function saveLeaderboardEntry(ldapRaw) {
       if (state.scoreSaved) return;
       const cleanLdap = (ldapRaw || '').trim().replace(/\s+/g, ' ').slice(0, 20);
       if (!cleanLdap) {
@@ -1841,37 +1955,54 @@
         return;
       }
 
-      const list = loadLeaderboard();
+      const saveBtn = document.getElementById('saveScoreBtn');
+      const input = document.getElementById('ldapInput');
+      const msg = document.getElementById('saveScoreMsg');
+
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'ENVIANDO...';
+      input.disabled = true;
+
       const entry = {
-        id: Date.now(),
+        id: `${Date.now()}`,
         ldap: cleanLdap,
         shift: state.shiftId,
         score: state.score,
         util: state.lastUtil,
-        date: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' })
+        date: new Date().toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }),
+        createdAt: Date.now(),
+        userId: currentUser ? currentUser.uid : 'web-client'
       };
-      list.push(entry);
-      list.sort((a, b) => (b.score - a.score) || (b.util - a.util));
-      const trimmed = list.slice(0, 30);
 
       try {
-        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(trimmed));
-        localStorage.setItem('sorterRushLastLdap', cleanLdap);
-      } catch (_) {}
+        if (GOOGLE_SHEETS_API_URL) {
+          // text/plain evita bloqueo CORS preflight en Google Apps Script desde cualquier celular o PC
+          await fetch(GOOGLE_SHEETS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(entry)
+          });
+          await fetchSheetsLeaderboard();
+        } else if (db && currentUser) {
+          const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'sorter_leaderboard');
+          const docRef = await addDoc(colRef, entry);
+          entry.id = docRef.id;
+        } else {
+          normalizeAndSortLeaderboard([...state.leaderboard, entry]);
+        }
 
-      state.lastLdap = cleanLdap;
-      state.scoreSaved = true;
-
-      const saveBtn = document.getElementById('saveScoreBtn');
-      const input = document.getElementById('ldapInput');
-      const msg = document.getElementById('saveScoreMsg');
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'GUARDADO';
-      input.disabled = true;
-      msg.classList.remove('hidden');
-
-      playTone(880, 0.12, 'triangle', 0.07);
-      renderLeaderboards(entry.id);
+        state.lastLdap = cleanLdap;
+        state.scoreSaved = true;
+        saveBtn.textContent = 'GUARDADO';
+        msg.classList.remove('hidden');
+        playTone(880, 0.12, 'triangle', 0.07);
+        renderLeaderboards(entry.id);
+      } catch (err) {
+        console.error('Error guardando puntuación:', err);
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'REINTENTAR';
+        input.disabled = false;
+      }
     }
 
     function renderLeaderboards(highlightId = null) {
@@ -2021,7 +2152,6 @@
       state.phase = 'gameover';
       if (state.score > state.best) {
         state.best = state.score;
-        localStorage.setItem('sorterRushBest', String(state.best));
       }
       const sh = SHIFTS[state.shiftId];
       const util = state.attempts > 0 ? Math.round((state.hits / state.attempts) * 100) : 0;
@@ -3466,6 +3596,13 @@
     document.getElementById('closeRankingBtn').addEventListener('click', () => {
       document.getElementById('rankingOverlay').classList.add('hidden');
     });
+    document.getElementById('refreshRankingBtn').addEventListener('click', () => {
+      if (GOOGLE_SHEETS_API_URL) {
+        fetchSheetsLeaderboard();
+      } else {
+        renderLeaderboards();
+      }
+    });
     document.getElementById('copyRankingBtn').addEventListener('click', copyRankingToClipboard);
 
     window.addEventListener('keydown', (e) => {
@@ -3489,6 +3626,7 @@
     pickNextProduct();
     buildStaticArchitecture();
     renderLeaderboards();
+    initCloudLeaderboard();
     setShift('TM');
     fitStageFrame();
     requestAnimationFrame(loop);
